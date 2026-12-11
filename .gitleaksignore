@@ -1,0 +1,2 @@
+# Test fixture: a planted fake key used to prove secret detection (US4). Not a real credential.
+backend/tests/fixtures/small_repo/app/config.py

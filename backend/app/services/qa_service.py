@@ -1,0 +1,89 @@
+"""Questions (T075). Order: repo lookup, readiness, rate limit, retrieval, answer, log."""
+
+import time
+import uuid
+
+from app.api.deps import Principal
+from app.api.errors import ApiError
+from app.config import get_settings
+from app.db import access
+from app.observability.hashing import owner_hash
+from app.observability.logging import log_event
+from app.ratelimit import question_limiter
+from app.retrieval.answer import AnswerUnavailable, answer_question
+from app.retrieval.search import retrieve
+
+# Development-only defaults. Production must set RETRIEVAL_MIN_SCORE and RETRIEVAL_HIGH_SCORE (T022).
+DEV_MIN_SCORE = 0.3
+DEV_HIGH_SCORE = 0.6
+
+
+def thresholds() -> tuple[float, float]:
+    s = get_settings()
+    low = s.retrieval_min_score if s.retrieval_min_score is not None else DEV_MIN_SCORE
+    high = s.retrieval_high_score if s.retrieval_high_score is not None else DEV_HIGH_SCORE
+    return low, high
+
+
+def ask(principal: Principal, repo_id: uuid.UUID, question: str, providers) -> dict:
+    started = time.monotonic()
+    owner_key = owner_hash(principal.owner_id)
+
+    repo = access.get_repository(principal.owner_id, repo_id)
+    if repo is None:
+        raise ApiError(404, "repo_not_available", "This repository is not available to you.")
+    if not repo["has_complete_index"]:
+        status = access.latest_job_status(principal.owner_id, repo_id) or "queued"
+        raise ApiError(
+            409,
+            "repo_not_ready",
+            "Indexing is not finished for this repository.",
+            extra={"status": status},
+        )
+
+    allowed, retry_after = question_limiter.allow(principal.owner_id)
+    if not allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Too many questions. Wait a moment and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    min_score, high_score = thresholds()
+    try:
+        chunks = retrieve(providers.embedding, principal.owner_id, repo_id, question)
+        result = answer_question(question, chunks, providers.generation, min_score, high_score)
+    except AnswerUnavailable as exc:
+        log_event(
+            "question",
+            outcome="answer_unavailable",
+            duration_ms=int((time.monotonic() - started) * 1000),
+            owner_hash=owner_key,
+            repo_id=str(repo_id),
+            reason="AnswerUnavailable",
+        )
+        raise ApiError(
+            503, "answer_unavailable", "RepoMind could not produce an answer. Try again."
+        ) from exc
+
+    log_event(
+        "question",
+        outcome="fallback" if result.is_fallback else "answered",
+        duration_ms=int((time.monotonic() - started) * 1000),
+        owner_hash=owner_key,
+        repo_id=str(repo_id),
+    )
+    return {
+        "answer": result.answer,
+        "citations": [
+            {
+                "file_path": c.file_path,
+                "start_line": c.start_line,
+                "end_line": c.end_line,
+                "excerpt": c.excerpt,
+            }
+            for c in result.citations
+        ],
+        "confidence": result.confidence,
+    }
