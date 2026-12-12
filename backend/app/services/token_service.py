@@ -25,15 +25,20 @@ def _view(row: dict) -> dict:
 
 
 def create_token(principal: Principal, label: str) -> dict:
+    return create_token_for_owner(principal.owner_id, label)
+
+
+def create_token_for_owner(owner_id: str, label: str) -> dict:
+    """Mint a token for an owner whose identity was just verified (web session or MCP sign-in)."""
     token = api_tokens.generate_token()
     token_id = uuid.uuid4()
-    access.insert_api_token(principal.owner_id, token_id, api_tokens.hash_token(token), label)
+    access.insert_api_token(owner_id, token_id, api_tokens.hash_token(token), label)
     log_event(
         "token_create",
         outcome="created",
-        owner_hash=owner_hash(principal.owner_id),
+        owner_hash=owner_hash(owner_id),
     )
-    created = next(r for r in access.list_api_tokens(principal.owner_id) if r["id"] == token_id)
+    created = next(r for r in access.list_api_tokens(owner_id) if r["id"] == token_id)
     return {**_view(created), "token": token}
 
 

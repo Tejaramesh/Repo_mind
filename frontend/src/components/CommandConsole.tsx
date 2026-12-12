@@ -113,7 +113,7 @@ export function CommandConsole({ repoId, ready }: Props) {
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5" aria-live="polite">
         {entries.map((entry) => (
-          <Row key={entry.id} entry={entry} />
+          <Row key={entry.id} entry={entry} onRetryImpact={(filePath) => void run(`/impact ${filePath}`)} />
         ))}
         {busy ? (
           <p className="flex items-center gap-2 text-sm text-slate-400">
@@ -155,18 +155,25 @@ export function CommandConsole({ repoId, ready }: Props) {
   );
 }
 
-function Row({ entry }: { entry: Entry }) {
+function explanationMessage(reason: ImpactResponse["explanation_unavailable_reason"]): string {
+  if (reason === "model_unavailable") {
+    return "The AI model is busy right now, so no explanation was written. The dependents above are complete.";
+  }
+  return "The explanation could not be generated. The dependents above are complete.";
+}
+
+function Row({ entry, onRetryImpact }: { entry: Entry; onRetryImpact: (filePath: string) => void }) {
   return (
     <div className="space-y-1.5">
       <time dateTime={entry.at} className="block font-mono text-[11px] text-slate-500">
         {formatIST(entry.at)}
       </time>
-      <RowBody entry={entry} />
+      <RowBody entry={entry} onRetryImpact={onRetryImpact} />
     </div>
   );
 }
 
-function RowBody({ entry }: { entry: Entry }) {
+function RowBody({ entry, onRetryImpact }: { entry: Entry; onRetryImpact: (filePath: string) => void }) {
   switch (entry.kind) {
     case "user":
       return (
@@ -224,7 +231,6 @@ function RowBody({ entry }: { entry: Entry }) {
             <ul className="space-y-2 text-sm">
               {entry.response.dependents.map((d) => (
                 <li key={d.file_path} className="flex items-center gap-2.5">
-                  <span className="badge badge-idle">depth {d.depth}</span>
                   <span className="font-mono text-slate-200">{d.file_path}</span>
                 </li>
               ))}
@@ -233,11 +239,24 @@ function RowBody({ entry }: { entry: Entry }) {
             <p className="text-sm text-slate-300">No files depend on this file.</p>
           )}
           {entry.response.dependency_info === "available" ? (
-            <p className="whitespace-pre-wrap border-t border-white/10 pt-4 text-sm leading-relaxed text-slate-200">
-              {entry.response.explanation_available && entry.response.explanation
-                ? entry.response.explanation
-                : "Explanation unavailable; dependents listed above."}
-            </p>
+            entry.response.explanation_available && entry.response.explanation ? (
+              <p className="whitespace-pre-wrap border-t border-white/10 pt-4 text-sm leading-relaxed text-slate-200">
+                {entry.response.explanation}
+              </p>
+            ) : (
+              <div className="space-y-3 border-t border-white/10 pt-4">
+                <p className="text-sm text-amber-200">
+                  {explanationMessage(entry.response.explanation_unavailable_reason)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onRetryImpact(entry.response.file_path)}
+                  className="btn-ghost px-3 py-1.5 text-xs"
+                >
+                  Retry explanation
+                </button>
+              </div>
+            )
           ) : null}
         </article>
       );

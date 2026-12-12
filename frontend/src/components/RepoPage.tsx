@@ -91,11 +91,11 @@ function CommandGuide() {
       <GuideSection title="/impact <file path>" example="/impact src/index.ts">
         <p>
           Finds the files that import or reference the file you name, directly or through other files.
-          Depth 1 means the file imports it directly. Depth 2 means it imports a file that imports it.
+          Dependents include files that import it directly and files that import those files.
         </p>
         <p>
-          <span className="text-slate-100">Output:</span> a scope note, the dependent files with their
-          depth, and a short explanation. If nothing imports the file, the reply says no files depend on
+          <span className="text-slate-100">Output:</span> a scope note, the dependent files, and a short
+          explanation. If nothing imports the file, the reply says no files depend on
           it.
         </p>
         <ImpactSupport />

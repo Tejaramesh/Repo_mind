@@ -1,0 +1,41 @@
+# Render blueprint for the free-tier demo. Secrets are entered in the Render dashboard (sync: false),
+# never committed. See docs/DEPLOY_FREE.md for the full checklist.
+services:
+  - type: web
+    name: repomind-api
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_RUN_WORKER
+        value: "1"
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_OWNER_URL
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GITHUB_APP_CLIENT_ID
+        sync: false
+      - key: GITHUB_APP_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_APP_CALLBACK_URL
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: FRONTEND_PREVIEW_PROJECT
+        sync: false
+      - key: RETRIEVAL_MIN_SCORE
+        sync: false
+      - key: RETRIEVAL_HIGH_SCORE
+        sync: false
+      - key: SESSION_SIGNING_KEY
+        generateValue: true
+      - key: LOG_HASH_KEY
+        generateValue: true

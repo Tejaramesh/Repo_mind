@@ -2,11 +2,7 @@
   "mcpServers": {
     "repomind": {
       "command": "uv",
-      "args": ["run", "--project", "backend", "python", "-m", "app.mcp.server"],
-      "env": {
-        "REPOMIND_API_BASE_URL": "${REPOMIND_API_BASE_URL}",
-        "REPOMIND_API_TOKEN": "${REPOMIND_API_TOKEN}"
-      }
+      "args": ["run", "--project", "backend", "python", "-m", "app.mcp.server"]
     }
   }
 }

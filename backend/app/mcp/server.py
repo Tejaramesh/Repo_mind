@@ -3,8 +3,6 @@
 Exposes ask_repo and analyze_impact only. Both delegate to the REST API through client.py.
 """
 
-import sys
-
 from mcp.server.fastmcp import FastMCP
 
 from app.mcp import format as fmt
@@ -34,12 +32,8 @@ def make_server(client: RepoMindClient) -> FastMCP:
 
 
 def main() -> None:
-    try:
-        client = RepoMindClient.from_env()
-    except ToolFailure as exc:
-        print(str(exc), file=sys.stderr)
-        raise SystemExit(1) from exc
-    make_server(client).run(transport="stdio")
+    # Never exits at startup for a missing token: sign-in happens on the first tool call.
+    make_server(RepoMindClient.from_env()).run(transport="stdio")
 
 
 if __name__ == "__main__":

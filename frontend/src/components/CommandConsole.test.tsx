@@ -51,7 +51,7 @@ describe("CommandConsole", () => {
       });
     });
 
-    it("/impact shows dependents with their depth", async () => {
+    it("/impact lists dependents without depth labels", async () => {
       fetchMock.mockResolvedValue(
         jsonResponse({
           repo_id: REPO,
@@ -72,7 +72,8 @@ describe("CommandConsole", () => {
       send("/impact pkg/core.py");
 
       expect(await screen.findByText("pkg/service.py")).toBeTruthy();
-      expect(screen.getByText("depth 2")).toBeTruthy();
+      expect(screen.getByText("app.py")).toBeTruthy();
+      expect(screen.queryByText(/^depth \d/)).toBeNull();
       expect(screen.getByText("core is used by the service.")).toBeTruthy();
     });
 

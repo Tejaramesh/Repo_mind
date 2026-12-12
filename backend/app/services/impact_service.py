@@ -37,7 +37,7 @@ def analyze(principal: Principal, repo_id: uuid.UUID, file_path: str, providers)
         (path, "\n".join(access.file_chunks(principal.owner_id, repo_id, path, limit=1)))
         for path, _depth in dependents[:20]
     ]
-    text = explain(providers.generation, normalized, target_chunks, dependent_texts)
+    text, reason = explain(providers.generation, normalized, target_chunks, dependent_texts)
 
     return {
         **base,
@@ -45,4 +45,5 @@ def analyze(principal: Principal, repo_id: uuid.UUID, file_path: str, providers)
         "dependents": [{"file_path": p, "depth": d} for p, d in dependents],
         "explanation": text,
         "explanation_available": text is not None,
+        "explanation_unavailable_reason": reason,
     }

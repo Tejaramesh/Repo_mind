@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import signal
+import threading
 import time
 
 from app.config import LEASE_RENEW_SECONDS
@@ -50,6 +51,26 @@ def main(providers_factory) -> int:
         if not run_once(providers):
             time.sleep(IDLE_SLEEP_SECONDS)
     return 0
+
+
+def run_in_background(providers) -> threading.Thread:
+    """Run the loop in a daemon thread inside the API process (hosts without a worker service).
+
+    No signal handlers: signals can only be installed on the main thread.
+    """
+
+    def loop() -> None:
+        while not _stop:
+            try:
+                if not run_once(providers):
+                    time.sleep(IDLE_SLEEP_SECONDS)
+            except Exception:  # keep the thread alive; the job row stays queued or is retried
+                log.exception("worker loop error")
+                time.sleep(IDLE_SLEEP_SECONDS)
+
+    thread = threading.Thread(target=loop, name="repomind-worker", daemon=True)
+    thread.start()
+    return thread
 
 
 if __name__ == "__main__":

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,6 +20,24 @@ from app.api.errors import (
     validation_error_handler,
 )
 from app.config import Settings, get_settings
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Start the indexing loop in this process when APP_RUN_WORKER=1 (tests never run lifespan)."""
+    settings: Settings = app.state.settings
+    providers: Providers = app.state.providers
+    if settings.run_worker:
+        if providers.embedding is None:
+            logging.getLogger("repomind").warning(
+                "APP_RUN_WORKER is set but providers are not configured; worker not started"
+            )
+        else:
+            from app.jobs.worker import run_in_background
+
+            run_in_background(providers)
+            logging.getLogger("repomind").info("indexing worker started in this process")
+    yield
 
 
 @dataclass
@@ -39,7 +60,7 @@ def cors_preview_regex(project: str) -> str | None:
 
 def create_app(settings: Settings | None = None, providers: Providers | None = None) -> FastAPI:
     settings = settings or get_settings()
-    app = FastAPI(title="RepoMind", version="0.1.0")
+    app = FastAPI(title="RepoMind", version="0.1.0", lifespan=_lifespan)
     app.state.settings = settings
     app.state.providers = providers or Providers()
 
@@ -71,6 +92,12 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     app.include_router(repos_routes.router)
     app.include_router(impact_routes.router)
     app.include_router(tokens_routes.router)
+
+    @app.get("/health")
+    def health() -> dict:
+        """Liveness for the host. Reveals nothing about data or configuration."""
+        return {"status": "ok"}
+
     return app
 
 

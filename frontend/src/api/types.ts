@@ -61,4 +61,6 @@ export interface ImpactResponse {
   message?: string;
   explanation: string | null;
   explanation_available: boolean;
+  /** Why no explanation was written. Null or absent when the explanation is available. */
+  explanation_unavailable_reason?: "model_unavailable" | "model_error" | null;
 }

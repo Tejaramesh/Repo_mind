@@ -1,0 +1,17 @@
+# Keep local virtualenvs, caches, secrets, and the frontend out of the build context.
+.git
+.env
+.env.*
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+frontend
+specs
+docs
+.specify
+.claude
+.agents
+.github

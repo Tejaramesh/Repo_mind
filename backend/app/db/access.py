@@ -389,6 +389,25 @@ def set_job_stage(owner_id: str, repo_id: uuid.UUID, job_id: uuid.UUID, stage: s
         )
 
 
+def assert_job_active(owner_id: str, repo_id: uuid.UUID, job_id: uuid.UUID) -> None:
+    """Raise RepoGone when the repository or the job was deleted or cancelled.
+
+    Called between embedding batches, so a deletion stops a running job early instead of letting it
+    embed every remaining chunk first.
+    """
+    with owner_transaction(owner_id) as c:
+        repo_row = c.execute(
+            select(m.repositories.c.id).where(*scope(m.repositories, owner_id, repo_id))
+        ).first()
+        job_row = c.execute(
+            select(m.index_jobs.c.cancel_requested).where(
+                *scope(m.index_jobs, owner_id, repo_id), m.index_jobs.c.id == job_id
+            )
+        ).first()
+    if repo_row is None or job_row is None or job_row[0]:
+        raise RepoGone("repo_deleted")
+
+
 def set_job_progress(
     owner_id: str, repo_id: uuid.UUID, job_id: uuid.UUID, done: int, total: int
 ) -> None:

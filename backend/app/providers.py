@@ -17,8 +17,14 @@ def _embedding_for(settings):
         from app.llm.local_embeddings import LocalEmbeddings
 
         return LocalEmbeddings()
+    if settings.embedding_provider == "openrouter":
+        if not settings.openrouter_api_key:
+            raise RuntimeError("Missing provider keys: OPENROUTER_API_KEY")
+        from app.llm.openrouter_embeddings import OpenRouterEmbeddings
+
+        return OpenRouterEmbeddings(settings.openrouter_api_key)
     if settings.embedding_provider != "gemini":
-        raise RuntimeError("EMBEDDING_PROVIDER must be 'gemini' or 'local'")
+        raise RuntimeError("EMBEDDING_PROVIDER must be 'gemini', 'local', or 'openrouter'")
     return GeminiEmbeddings(settings.google_api_key)
 
 

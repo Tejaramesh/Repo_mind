@@ -77,6 +77,28 @@ async def test_explanation_failure_keeps_dependents(client, indexed_impact_repo,
     ).json()
     assert body["explanation"] is None
     assert body["explanation_available"] is False
+    assert body["explanation_unavailable_reason"] == "model_error"
+    assert [d["file_path"] for d in body["dependents"]] == ["pkg/service.py", "app.py"]
+
+
+@pytest.mark.asyncio
+async def test_overloaded_model_reports_model_unavailable(client, indexed_impact_repo, providers) -> None:
+    from app.retrieval.answer import AnswerUnavailable
+
+    _, headers, repo_id = indexed_impact_repo
+
+    class Overloaded:
+        def generate(self, *_a):
+            raise AnswerUnavailable("503")
+
+    providers.generation = Overloaded()
+    body = (
+        await client.post(
+            "/impact", json={"repo_id": repo_id, "file_path": "pkg/core.py"}, headers=headers
+        )
+    ).json()
+    assert body["explanation_available"] is False
+    assert body["explanation_unavailable_reason"] == "model_unavailable"
     assert [d["file_path"] for d in body["dependents"]] == ["pkg/service.py", "app.py"]
 
 

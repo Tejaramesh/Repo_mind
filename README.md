@@ -21,7 +21,10 @@ Set these in your local environment or the hosting platform. Never commit values
 - `FRONTEND_ORIGIN`, `FRONTEND_PREVIEW_PROJECT`
 - `RETRIEVAL_MIN_SCORE`, `RETRIEVAL_HIGH_SCORE` (required in production)
 - `VITE_API_BASE_URL` (frontend build)
-- `REPOMIND_API_BASE_URL`, `REPOMIND_API_TOKEN` (MCP adapter, developer machine)
+- `REPOMIND_API_BASE_URL` (MCP adapter; default `http://localhost:8000`), `REPOMIND_API_TOKEN` (optional MCP override), `REPOMIND_CREDENTIALS_FILE` (optional)
+
+The MCP adapter signs in through the browser on its first tool call and stores its own token in
+`~/.config/repomind/credentials.json` (owner-only). Set `REPOMIND_API_TOKEN` only to use a token you created yourself.
 
 ## GitHub App sign-in
 
