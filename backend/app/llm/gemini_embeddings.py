@@ -10,7 +10,7 @@ from google import genai
 from google.genai import types
 from google.genai.errors import ClientError, ServerError
 
-from app.config import EMBEDDING_DIM, EMBEDDING_MODEL
+from app.config import EMBEDDING_DIM, GEMINI_EMBEDDING_MODEL
 
 BATCH_SIZE = 10  # free tier counts every text toward the per-minute request limit
 MAX_RETRIES = 6
@@ -19,7 +19,7 @@ TIMEOUT_MS = 60_000  # the free-tier per-minute window resets within about a min
 
 
 class GeminiEmbeddings:
-    def __init__(self, api_key: str, model: str = EMBEDDING_MODEL) -> None:
+    def __init__(self, api_key: str, model: str = GEMINI_EMBEDDING_MODEL) -> None:
         # A request timeout stops a hung connection from stalling the worker forever.
         self._client = genai.Client(
             api_key=api_key, http_options=types.HttpOptions(timeout=TIMEOUT_MS)

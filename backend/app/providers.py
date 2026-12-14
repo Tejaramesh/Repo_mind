@@ -6,7 +6,7 @@ from app.config import get_settings
 from app.github.visibility import HttpxVisibilityChecker
 from app.ingestion.clone import GitCloner
 from app.llm.gemini_embeddings import GeminiEmbeddings
-from app.llm.gemma import GemmaGeneration
+from app.llm.openrouter_generation import OpenRouterGeneration
 
 if TYPE_CHECKING:
     from app.main import Providers
@@ -34,15 +34,13 @@ def build_production_providers() -> "Providers":
 
     settings = get_settings()
     missing = [
-        name
-        for name, value in (("GOOGLE_API_KEY (GEMINI_API_KEY)", settings.google_api_key),)
-        if not value
+        name for name, value in (("OPENROUTER_API_KEY", settings.openrouter_api_key),) if not value
     ]
     if missing:
         raise RuntimeError(f"Missing provider keys: {', '.join(missing)}")
     return Providers(
         embedding=_embedding_for(settings),
-        generation=GemmaGeneration(settings.google_api_key),
+        generation=OpenRouterGeneration(settings.openrouter_api_key),
         visibility=HttpxVisibilityChecker(),
         cloner=GitCloner(),
     )

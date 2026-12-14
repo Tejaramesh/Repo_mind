@@ -49,7 +49,6 @@ def test_production_providers_refuse_to_start_without_keys(monkeypatch) -> None:
     from app import providers
     from app.config import get_settings
 
-    monkeypatch.setenv("VOYAGE_API_KEY", "")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GOOGLE_API_KEY", "")
     get_settings.cache_clear()

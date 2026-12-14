@@ -10,12 +10,20 @@ from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Pinned models (constitution: Technology and Operational Constraints; SC-028).
-GENERATION_MODEL = "gemma-4-26b-a4b-it"
-EMBEDDING_MODEL = "gemini-embedding-001"
+GEMMA_MODEL = (
+    "gemma-4-26b-a4b-it"  # Google AI Studio; kept for app/llm/gemma.py, not wired by default
+)
+# The generation model for ask and impact: a chat model with tool calling, served through OpenRouter.
+GENERATION_MODEL = "anthropic/claude-haiku-5.5"
+GEMINI_EMBEDDING_MODEL = "gemini-embedding-001"  # used only when EMBEDDING_PROVIDER=gemini
 EMBEDDING_DIM = 1024
 # Used when EMBEDDING_PROVIDER=openrouter. The workspace guardrail currently allows only this model
 # (other embedding models return 404 from OpenRouter). It is asked for 1024 dimensions.
 OPENROUTER_EMBEDDING_MODEL = "openai/text-embedding-3-small"
+# Gemma on OpenRouter: the generation fallback when Google AI Studio is unavailable.
+OPENROUTER_GENERATION_MODEL = GENERATION_MODEL
+# The indexing and question-embedding model. The configured provider is OpenRouter.
+EMBEDDING_MODEL = OPENROUTER_EMBEDDING_MODEL
 
 # PRD 8.1 limits.
 MAX_INDEXABLE_FILES = 2000
@@ -41,8 +49,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore")
 
     app_env: str = Field(default="development", alias="APP_ENV")
-    # True on hosts without a separate worker service: the API process runs the indexing loop too.
-    run_worker: bool = Field(default=False, alias="APP_RUN_WORKER")
 
     database_url: str = Field(default="", alias="DATABASE_URL")
     database_owner_url: str = Field(default="", alias="DATABASE_OWNER_URL")
@@ -59,10 +65,9 @@ class Settings(BaseSettings):
     )
     log_hash_key: str = Field(default="", alias="LOG_HASH_KEY")
 
-    voyage_api_key: str = Field(default="", alias="VOYAGE_API_KEY")
-    # "gemini" (default, free API with daily quota), "local" (fastembed, no quota), or "openrouter"
-    # (OPENROUTER_API_KEY, pay per token). Changing this requires re-indexing every repository.
-    embedding_provider: str = Field(default="gemini", alias="EMBEDDING_PROVIDER")
+    # "openrouter" (default; OPENROUTER_API_KEY, pay per token). "gemini" and "local" remain selectable.
+    # Changing this requires re-indexing every repository.
+    embedding_provider: str = Field(default="openrouter", alias="EMBEDDING_PROVIDER")
     openrouter_api_key: str = Field(default="", alias="OPENROUTER_API_KEY")
     google_api_key: str = Field(
         default="", validation_alias=AliasChoices("GOOGLE_API_KEY", "GEMINI_API_KEY")

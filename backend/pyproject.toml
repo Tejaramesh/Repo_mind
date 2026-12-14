@@ -1,7 +1,7 @@
 [project]
 name = "repomind-backend"
 version = "0.1.0"
-description = "RepoMind backend: REST API, ingestion worker, and MCP adapter"
+description = "RepoMind backend: REST API and ingestion worker"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -17,9 +17,7 @@ dependencies = [
     "tree-sitter",
     "tree-sitter-javascript",
     "tree-sitter-typescript",
-    "voyageai",
     "google-genai",
-    "mcp>=1,<2",  # v2 renamed FastMCP to MCPServer; pin the v1 FastMCP interface used by app/mcp
     "fastembed>=0.9.1",
 ]
 

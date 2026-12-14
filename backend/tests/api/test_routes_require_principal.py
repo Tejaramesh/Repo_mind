@@ -8,15 +8,10 @@ import uuid
 
 import pytest
 
-# Liveness only: no data and no configuration.
-PUBLIC = {"/health"}
-
 SIGN_IN = {
     "/auth/github/login",
     "/auth/github/callback",
     "/auth/exchange",
-    "/auth/mcp/login",
-    "/auth/mcp/exchange",
 }
 
 
@@ -25,7 +20,7 @@ async def test_every_non_sign_in_route_refuses_missing_credential(client, app) -
     schema = app.openapi()
     checked = 0
     for path, ops in schema["paths"].items():
-        if path in SIGN_IN or path in PUBLIC:
+        if path in SIGN_IN:
             continue
         concrete = path.replace("{repo_id}", str(uuid.uuid4())).replace(
             "{job_id}", str(uuid.uuid4())

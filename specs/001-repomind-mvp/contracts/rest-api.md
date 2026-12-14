@@ -4,13 +4,13 @@
 
 This is the human-readable contract. The generated OpenAPI schema from FastAPI is the machine-readable source for `openapi-typescript`, and CI fails if the two diverge (constitution, Development Workflow).
 
-Base path is `/` on `REPOMIND_API_BASE_URL`. Bodies are JSON.
+Base path is `/` on the API origin. Bodies are JSON.
 
 ---
 
 ## Conventions
 
-**Authentication.** Every data route requires `Authorization: Bearer <credential>`. The only routes without a credential are the three sign-in routes (`GET /auth/github/login`, `GET /auth/github/callback`, `POST /auth/exchange`), because they create the credential (constitution, CORS bullet). The credential is either a session token (from the web sign-in flow) or a personal access token (`rmpat_…`, for MCP and agents). Both resolve to one `owner_id`. Missing, invalid, expired, or revoked credentials return `401 unauthenticated`.
+**Authentication.** Every data route requires `Authorization: Bearer <credential>`. The only routes without a credential are the three sign-in routes (`GET /auth/github/login`, `GET /auth/github/callback`, `POST /auth/exchange`), because they create the credential (constitution, CORS bullet). The credential is either a session token (from the web sign-in flow) or an API access token (`rmpat_…`) for API clients. Both resolve to one `owner_id`. Missing, invalid, expired, or revoked credentials return `401 unauthenticated`.
 
 **Owner identity.** `owner_id` is never read from a request. Unknown body fields are ignored. Requests that name another user's identity are handled as the caller only (SC-015).
 
@@ -24,7 +24,7 @@ Error messages never contain repository content, secret values, or stack traces.
 
 **Rate limit.** `POST /ask` returns `429 rate_limited` with `Retry-After` when an owner exceeds 20 questions in 60 seconds.
 
-**CORS.** Only the production origin and its Vercel preview pattern receive CORS headers. Other origins are refused by the browser; the server still enforces auth on every call (FR-040).
+**CORS.** Only the frontend origin set in `FRONTEND_ORIGIN` receives CORS headers. Other origins are refused by the browser; the server still enforces auth on every call (FR-040).
 
 ---
 
@@ -33,7 +33,7 @@ Error messages never contain repository content, secret values, or stack traces.
 ### Sign-in
 
 #### GET /auth/github/login
-- Redirects to GitHub with a signed `state`. No repository scopes are requested (FR-042).
+- Redirects to GitHub with a signed `state`. No repository scopes are requested (SC-022).
 
 #### GET /auth/github/callback
 - Validates `state`, exchanges the code, calls `GET /user`, discards the GitHub user token, creates or updates the user, creates a single-use login code, and redirects to the frontend with `?code=…`.
@@ -48,7 +48,11 @@ Request: `{"code": "<login code>"}`
 - `200` → `{"owner_login": "…"}`
 - `401 unauthenticated` when the session is missing, invalid, or expired. The frontend then asks the user to sign in again (spec edge case).
 
-### Personal access tokens
+#### POST /auth/logout
+- Revokes the calling web session. `204` with no body. Other sessions and API access tokens are not affected.
+- `401 unauthenticated` without a valid session.
+
+### API access tokens
 
 #### POST /tokens
 Request: `{"label": "string (1–64 chars)"}`
@@ -200,12 +204,13 @@ Errors:
 | GET /auth/github/callback | none | 302 | `?error=signin_failed` |
 | POST /auth/exchange | none (code) | 200 | 400 `invalid_code` |
 | GET /me | session | 200 | 401 |
+| POST /auth/logout | session | 204 | — |
 | POST /tokens | session | 201 | 401 |
 | GET /tokens | session | 200 | 401 |
 | DELETE /tokens/{id} | session | 200 | 404 |
-| POST /ingest | session or PAT | 202 | 400, 404 `repo_not_public`, 409, 503 |
-| GET /jobs/{id} | session or PAT | 200 | 404 `job_not_found` |
-| GET /repos | session or PAT | 200 | 401 |
-| DELETE /repos/{id} | session or PAT | 200 | 404, 500 `deletion_failed` |
-| POST /ask | session or PAT | 200 | 404, 409, 429, 503 |
-| POST /impact | session or PAT | 200 | 404 `file_not_in_index`, 404 `repo_not_available` |
+| POST /ingest | session or API token | 202 | 400, 404 `repo_not_public`, 409, 503 |
+| GET /jobs/{id} | session or API token | 200 | 404 `job_not_found` |
+| GET /repos | session or API token | 200 | 401 |
+| DELETE /repos/{id} | session or API token | 200 | 404, 500 `deletion_failed` |
+| POST /ask | session or API token | 200 | 404, 409, 429, 503 |
+| POST /impact | session or API token | 200 | 404 `file_not_in_index`, 404 `repo_not_available` |

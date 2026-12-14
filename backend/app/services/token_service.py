@@ -29,7 +29,7 @@ def create_token(principal: Principal, label: str) -> dict:
 
 
 def create_token_for_owner(owner_id: str, label: str) -> dict:
-    """Mint a token for an owner whose identity was just verified (web session or MCP sign-in)."""
+    """Mint a token for an owner whose identity was just verified (web session sign-in)."""
     token = api_tokens.generate_token()
     token_id = uuid.uuid4()
     access.insert_api_token(owner_id, token_id, api_tokens.hash_token(token), label)

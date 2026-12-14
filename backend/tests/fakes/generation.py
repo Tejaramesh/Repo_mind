@@ -1,20 +1,33 @@
-"""Scripted fake GenerationClient (T045). Records every prompt and counts calls."""
+"""Scripted fake GenerationClient (T045). Records every call, the tools offered, and counts calls.
+
+A script item is either plain text (a final reply) or a ModelTurn (for example one that requests tools).
+"""
+
+from app.llm.generation import ModelTurn, ToolDecl, TranscriptItem
 
 
 class FakeGenerationClient:
-    def __init__(self, responses: list[str] | None = None) -> None:
+    def __init__(self, responses: list[str | ModelTurn] | None = None) -> None:
         self._responses = list(responses or [])
-        self.calls: list[tuple[str, str]] = []
+        self.calls: list[tuple[str, str]] = []  # (system rules, user text of the first turn)
+        self.offered: list[list[str]] = []  # tool names offered on each call
+        self.transcripts: list[list[TranscriptItem]] = []
 
     @property
     def call_count(self) -> int:
         return len(self.calls)
 
-    def script(self, *responses: str) -> None:
+    def script(self, *responses: str | ModelTurn) -> None:
         self._responses.extend(responses)
 
-    def generate(self, system_rules: str, user_content: str) -> str:
-        self.calls.append((system_rules, user_content))
+    def generate_turn(
+        self, system_rules: str, transcript: list[TranscriptItem], tools: list[ToolDecl]
+    ) -> ModelTurn:
+        first_user = next(item for item in transcript if isinstance(item, str))
+        self.calls.append((system_rules, first_user))
+        self.offered.append([t.name for t in tools])
+        self.transcripts.append(list(transcript))
         if not self._responses:
             raise RuntimeError("FakeGenerationClient has no scripted response left")
-        return self._responses.pop(0)
+        item = self._responses.pop(0)
+        return ModelTurn(text=item) if isinstance(item, str) else item

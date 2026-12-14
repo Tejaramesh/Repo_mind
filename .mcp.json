@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "repomind": {
-      "command": "uv",
-      "args": ["run", "--project", "backend", "python", "-m", "app.mcp.server"]
-    }
-  }
-}

@@ -66,7 +66,7 @@ async def test_explanation_failure_keeps_dependents(client, indexed_impact_repo,
     _, headers, repo_id = indexed_impact_repo
 
     class Broken:
-        def generate(self, *_a):
+        def generate_turn(self, *_a, **_k):
             raise RuntimeError("model down")
 
     providers.generation = Broken()
@@ -82,13 +82,15 @@ async def test_explanation_failure_keeps_dependents(client, indexed_impact_repo,
 
 
 @pytest.mark.asyncio
-async def test_overloaded_model_reports_model_unavailable(client, indexed_impact_repo, providers) -> None:
-    from app.retrieval.answer import AnswerUnavailable
+async def test_overloaded_model_reports_model_unavailable(
+    client, indexed_impact_repo, providers
+) -> None:
+    from app.agent.loop import AnswerUnavailable
 
     _, headers, repo_id = indexed_impact_repo
 
     class Overloaded:
-        def generate(self, *_a):
+        def generate_turn(self, *_a, **_k):
             raise AnswerUnavailable("503")
 
     providers.generation = Overloaded()
