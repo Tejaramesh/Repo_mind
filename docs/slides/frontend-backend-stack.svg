@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="690" viewBox="0 0 1600 690" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,0 L14,7 L0,14 z" fill="#334155"/></marker></defs>
+<rect x="0" y="0" width="1600" height="690" fill="#ffffff"/>
+<text x="800" y="58" font-size="34" font-weight="bold" fill="#0f172a" text-anchor="middle">RepoMind: main stack</text>
+<rect x="40" y="110" width="640" height="520" rx="18" fill="#ffffff" stroke="#0369a1" stroke-width="3"/>
+<text x="80" y="168" font-size="30" font-weight="bold" fill="#0369a1" text-anchor="start">Frontend</text>
+<rect x="80" y="200" width="560" height="60" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="106" y="240" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">React</text>
+<rect x="80" y="280" width="560" height="60" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="106" y="320" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">TypeScript</text>
+<rect x="80" y="360" width="560" height="60" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="106" y="400" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Vite</text>
+<rect x="80" y="440" width="560" height="60" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+<text x="106" y="480" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Tailwind CSS</text>
+<rect x="920" y="110" width="640" height="520" rx="18" fill="#ffffff" stroke="#15803d" stroke-width="3"/>
+<text x="960" y="168" font-size="30" font-weight="bold" fill="#15803d" text-anchor="start">Backend</text>
+<rect x="960" y="200" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="986" y="240" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">FastAPI</text>
+<rect x="960" y="280" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="986" y="320" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Uvicorn</text>
+<rect x="960" y="360" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="986" y="400" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Python 3.12</text>
+<rect x="960" y="440" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="986" y="480" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">PostgreSQL + pgvector</text>
+<rect x="960" y="520" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="986" y="560" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Supabase</text>
+<line x1="684" y1="300" x2="916" y2="300" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="800" y="288" font-size="19" font-weight="normal" fill="#1e293b" text-anchor="middle">request</text>
+<line x1="916" y1="420" x2="684" y2="420" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="800" y="408" font-size="19" font-weight="normal" fill="#1e293b" text-anchor="middle">reply</text>
+</svg>
