@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="970" viewBox="0 0 1600 970" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,0 L14,7 L0,14 z" fill="#334155"/></marker><marker id="arrow2" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto-start-reverse"><path d="M0,0 L14,7 L0,14 z" fill="#334155"/></marker></defs>
+<rect x="0" y="0" width="1600" height="970" fill="#ffffff"/>
+<text x="800" y="58" font-size="36" font-weight="bold" fill="#0f172a" text-anchor="middle">RepoMind retrieval architecture</text>
+<line x1="40" y1="150" x2="920" y2="150" stroke="#6d28d9" stroke-width="3"/>
+<line x1="40" y1="150" x2="40" y2="164" stroke="#6d28d9" stroke-width="3"/>
+<line x1="920" y1="150" x2="920" y2="164" stroke="#6d28d9" stroke-width="3"/>
+<text x="480.0" y="138" font-size="22" font-weight="bold" fill="#6d28d9" text-anchor="middle">INDEXING  (worker, once per repo)</text>
+<line x1="970" y1="150" x2="1540" y2="150" stroke="#15803d" stroke-width="3"/>
+<line x1="970" y1="150" x2="970" y2="164" stroke="#15803d" stroke-width="3"/>
+<line x1="1540" y1="150" x2="1540" y2="164" stroke="#15803d" stroke-width="3"/>
+<text x="1255.0" y="138" font-size="22" font-weight="bold" fill="#15803d" text-anchor="middle">ANSWERING  (API, each question)</text>
+<rect x="40" y="180" width="260" height="430" rx="14" fill="#f5f3ff" stroke="#6d28d9" stroke-width="3"/>
+<rect x="40" y="180" width="260" height="62" rx="14" fill="#6d28d9"/>
+<rect x="40" y="216" width="260" height="26" fill="#6d28d9"/>
+<text x="170.0" y="224" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">1  Chunking</text>
+<text x="54" y="274" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Python: ast, one unit</text>
+<text x="54" y="300" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     per function or class</text>
+<text x="54" y="338" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  JS/TS: tree-sitter</text>
+<text x="54" y="376" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Other text:</text>
+<text x="54" y="402" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     1,500-char windows,</text>
+<text x="54" y="428" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     150 overlap</text>
+<text x="54" y="466" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Files with secrets</text>
+<text x="54" y="492" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     are excluded</text>
+<rect x="350" y="180" width="260" height="430" rx="14" fill="#f5f3ff" stroke="#6d28d9" stroke-width="3"/>
+<rect x="350" y="180" width="260" height="62" rx="14" fill="#6d28d9"/>
+<rect x="350" y="216" width="260" height="26" fill="#6d28d9"/>
+<text x="480.0" y="224" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">2  Embedding</text>
+<text x="364" y="274" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  openai/text-</text>
+<text x="364" y="300" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     embedding-3-small</text>
+<text x="364" y="338" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  via OpenRouter, 1,024</text>
+<text x="364" y="364" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     dimensions</text>
+<text x="364" y="402" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Chunks embedded at</text>
+<text x="364" y="428" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     indexing</text>
+<text x="364" y="466" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Question embedded</text>
+<text x="364" y="492" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     with the same model</text>
+<rect x="660" y="180" width="260" height="430" rx="14" fill="#f5f3ff" stroke="#6d28d9" stroke-width="3"/>
+<rect x="660" y="180" width="260" height="62" rx="14" fill="#6d28d9"/>
+<rect x="660" y="216" width="260" height="26" fill="#6d28d9"/>
+<text x="790.0" y="224" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">3  Vector DB</text>
+<text x="674" y="274" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  PostgreSQL + pgvector</text>
+<text x="674" y="300" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     (Supabase)</text>
+<text x="674" y="338" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Cosine similarity</text>
+<text x="674" y="376" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Every row has</text>
+<text x="674" y="402" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     owner_id and repo_id</text>
+<text x="674" y="440" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Published in one</text>
+<text x="674" y="466" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     transaction</text>
+<rect x="970" y="180" width="260" height="430" rx="14" fill="#f0fdf4" stroke="#15803d" stroke-width="3"/>
+<rect x="970" y="180" width="260" height="62" rx="14" fill="#15803d"/>
+<rect x="970" y="216" width="260" height="26" fill="#15803d"/>
+<text x="1100.0" y="224" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">4  Retrieval</text>
+<text x="984" y="274" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Semantic search: top</text>
+<text x="984" y="300" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     8 by vector</text>
+<text x="984" y="326" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     similarity</text>
+<text x="984" y="364" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  + keyword search on</text>
+<text x="984" y="390" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     text and file path</text>
+<text x="984" y="428" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Merged by reciprocal</text>
+<text x="984" y="454" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     rank fusion</text>
+<text x="984" y="492" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Low score: fallback,</text>
+<text x="984" y="518" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     no model call</text>
+<rect x="1280" y="180" width="260" height="430" rx="14" fill="#f0fdf4" stroke="#15803d" stroke-width="3"/>
+<rect x="1280" y="180" width="260" height="62" rx="14" fill="#15803d"/>
+<rect x="1280" y="216" width="260" height="26" fill="#15803d"/>
+<text x="1410.0" y="224" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">5  Model</text>
+<text x="1294" y="274" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  anthropic/claude-</text>
+<text x="1294" y="300" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     haiku-5.5</text>
+<text x="1294" y="338" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  via OpenRouter</text>
+<text x="1294" y="376" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Passages sent as data</text>
+<text x="1294" y="402" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     in &lt;&lt;&lt;DATA&gt;&gt;&gt;</text>
+<text x="1294" y="440" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Returns JSON with</text>
+<text x="1294" y="466" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     chunk_index citations</text>
+<text x="1294" y="504" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Server maps</text>
+<text x="1294" y="530" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     citations; confidence</text>
+<text x="1294" y="556" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">     from score</text>
+<line x1="304" y1="211" x2="346" y2="211" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<line x1="614" y1="211" x2="656" y2="211" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<line x1="924" y1="211" x2="966" y2="211" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<line x1="1234" y1="211" x2="1276" y2="211" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="970" y="670" width="570" height="276" rx="14" fill="#fffbeb" stroke="#b45309" stroke-width="3"/>
+<text x="990" y="712" font-size="24" font-weight="bold" fill="#78350f" text-anchor="start">Tools the model can call (read-only)</text>
+<text x="992" y="754" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  search_code: find passages by query</text>
+<text x="992" y="786" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  read_file: first passages of one file</text>
+<text x="992" y="818" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  get_repo_overview: file list, README, manifest</text>
+<text x="992" y="850" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  list_dependents: files that import a file</text>
+<text x="990" y="896" font-size="16" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Owner and repo are set by the server.</text>
+<text x="990" y="920" font-size="16" font-weight="normal" fill="#475569" text-anchor="start" font-style="italic">Max 2 tool rounds, 4 calls per round.</text>
+<line x1="1410.0" y1="614" x2="1410.0" y2="666" stroke="#334155" stroke-width="3" marker-start="url(#arrow2)" marker-end="url(#arrow2)"/>
+<rect x="40" y="670" width="880" height="150" rx="14" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="60" y="712" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Data isolation</text>
+<text x="60" y="754" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Every query adds owner_id and repo_id filters.</text>
+<text x="60" y="788" font-size="18" font-weight="normal" fill="#0f172a" text-anchor="start">•  Postgres row-level security is a second layer.</text>
+</svg>
