@@ -21,9 +21,7 @@
 <rect x="960" y="360" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
 <text x="986" y="400" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Python 3.12</text>
 <rect x="960" y="440" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
-<text x="986" y="480" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">PostgreSQL + pgvector</text>
-<rect x="960" y="520" width="560" height="60" rx="12" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
-<text x="986" y="560" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Supabase</text>
+<text x="986" y="480" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Supabase: PostgreSQL + pgvector</text>
 <line x1="684" y1="300" x2="916" y2="300" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="800" y="288" font-size="19" font-weight="normal" fill="#1e293b" text-anchor="middle">request</text>
 <line x1="916" y1="420" x2="684" y2="420" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
