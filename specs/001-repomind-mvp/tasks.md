@@ -2,7 +2,7 @@
 
 **Input**: Design documents from `/specs/001-repomind-mvp/`
 
-**Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/rest-api.md](contracts/rest-api.md), [contracts/mcp-tools.md](contracts/mcp-tools.md), [quickstart.md](quickstart.md)
+**Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/rest-api.md](contracts/rest-api.md), [quickstart.md](quickstart.md)
 
 **Written for**: the build team, who will execute these tasks directly.
 
@@ -16,7 +16,6 @@
 - US4: Sensitive files never indexed or exposed (P1)
 - US5: See and delete my data (P1)
 - US6: Impact analysis (P2)
-- US7: AI coding agent tools (P2)
 - US8: Web interface (P2)
 
 **Paths**: All paths are relative to the repository root. Backend code is under `backend/`, frontend code under `frontend/`.
@@ -33,11 +32,10 @@
 
 **Purpose**: Project skeleton, tooling, CI, and spikes that resolve external facts before the tasks that depend on them.
 
-- [X] T001 Create backend/pyproject.toml with requires-python ">=3.12"; runtime dependencies fastapi>=0.115, uvicorn, sqlalchemy>=2.0, alembic, pgvector, psycopg[binary], pydantic-settings, gitpython, httpx, detect-secrets, tree-sitter, tree-sitter-javascript, tree-sitter-typescript, voyageai, google-genai, mcp; dev dependencies pytest and ruff; [tool.ruff] and [tool.pytest.ini_options] with testpaths = ["tests"]. Do not create requirements.txt.
+- [X] T001 Create backend/pyproject.toml with requires-python ">=3.12"; runtime dependencies fastapi>=0.115, uvicorn, sqlalchemy>=2.0, alembic, pgvector, psycopg[binary], pydantic-settings, gitpython, httpx, detect-secrets, tree-sitter, tree-sitter-javascript, tree-sitter-typescript, voyageai, google-genai; dev dependencies pytest and ruff; [tool.ruff] and [tool.pytest.ini_options] with testpaths = ["tests"]. Do not create requirements.txt.
 - [X] T002 Run `uv lock --project backend` to generate backend/uv.lock and commit it with backend/pyproject.toml.
 - [X] T003 [P] Create .pre-commit-config.yaml at the repository root with hooks for `ruff check`, `ruff format --check`, and `pytest` that run on commit and block the commit when any hook fails.
-- [X] T004 [P] Create empty `__init__.py` package markers under backend/app/ for api, services, ingestion, ingestion/chunking, ingestion/imports, retrieval, impact, db, db/migrations, jobs, auth, github, llm, observability, and mcp; and under backend/tests/ for unit, api, isolation, public_only, mcp, and fakes.
-- [X] T005 [P] Create backend/Dockerfile based on python:3.12-slim: install uv, run `uv sync --frozen --no-dev --project backend`, run as a non-root user, default command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. The worker service overrides the command with `python -m app.jobs.worker`.
+- [X] T004 [P] Create empty `__init__.py` package markers under backend/app/ for api, services, ingestion, ingestion/chunking, ingestion/imports, retrieval, impact, db, db/migrations, jobs, auth, github, llm, observability; and under backend/tests/ for unit, api, isolation, public_only, and fakes.
 - [X] T006 [P] Create docker-compose.yml at the repository root with service `db` using image pgvector/pgvector:pg16, password from the local environment, port 5432, a healthcheck, and a named volume.
 - [X] T007 [P] Create frontend/package.json with React, React DOM, Vite, TypeScript, Tailwind CSS, openapi-typescript, vitest, and @testing-library/react. Scripts: `dev`, `build`, `typecheck` (`tsc --noEmit`), `test` (`vitest run`), `gen` (openapi-typescript from the backend OpenAPI output into frontend/src/api/schema.gen.ts), and `gen:check` (regenerate and fail on any diff).
 - [X] T008 [P] Create frontend/vite.config.ts and frontend/index.html for a Vite React TypeScript single-page app.
@@ -46,13 +44,11 @@
 - [X] T011 [P] Create frontend/src/main.tsx that mounts the React root into `#root`. The App component is added in US8.
 - [X] T012 [P] Add to the root .gitignore: `.env`, `.env.*`, `!.env.example`, `backend/.venv`, `frontend/node_modules`, `frontend/dist`.
 - [X] T013 [P] Create .github/workflows/ci.yml with jobs: `lint` (ruff), `test` (Postgres service container `pgvector/pgvector:pg16`; runs backend pytest with TEST_DATABASE_URL), `frontend` (typecheck, test, build), `gen-check` (frontend gen:check), and `gitleaks`. Add an `evals` job that runs only on push to main and reads CI secrets. No other job calls paid APIs or GitHub with credentials.
-- [X] T014 [P] Create .mcp.json at the repository root with a `repomind` server entry whose env block references only `${REPOMIND_API_BASE_URL}` and `${REPOMIND_API_TOKEN}` (see contracts/mcp-tools.md). It contains no values.
 - [X] T015 [P] Create README.md at the repository root covering: environment variable names (quickstart.md section 2); GitHub App sign-in setup with no repository permissions; the pinned models `gemma-4-26b-a4b-it` and `voyage-code-3`; and the data-retention notice.
-- [ ] T016 Spike S1: from a Railway instance, measure the unauthenticated rate limit for `GET https://api.github.com/repos/{owner}/{name}` and confirm a private and a missing repository return identical 404 bodies. Record the result under S1 in specs/001-repomind-mvp/research.md. Blocks T084.
-- [ ] T017 Spike S2: on Railway Postgres, create role `repomind_app` with NOSUPERUSER and NOBYPASSRLS, confirm RLS hides cross-owner rows for that role, and confirm the pgvector extension is available. Record under S2 in specs/001-repomind-mvp/research.md. Blocks T029 and T151.
+- [ ] T016 Spike S1: from a second network location, measure the unauthenticated rate limit for `GET https://api.github.com/repos/{owner}/{name}` and confirm a private and a missing repository return identical 404 bodies. Record the result under S1 in specs/001-repomind-mvp/research.md. Blocks T084.
+- [ ] T017 Spike S2: on a hosted Postgres (not the local container), create role `repomind_app` with NOSUPERUSER and NOBYPASSRLS, confirm RLS hides cross-owner rows for that role, and confirm the pgvector extension is available. Record under S2 in specs/001-repomind-mvp/research.md. Blocks T029.
 - [X] T018 Spike S3: confirm `gemma-4-26b-a4b-it` is served on Google AI Studio, whether it accepts a system instruction, and how reliably it returns the JSON shape in research.md R15. Record under S3 in specs/001-repomind-mvp/research.md. Blocks T041 and T073.
 - [ ] T019 Spike S4: measure the false-positive rate of detect-secrets default plugins on two benchmark repositories. Record under S4 in specs/001-repomind-mvp/research.md. Blocks T099.
-- [ ] T020 Spike S5: confirm Claude Code expands `${REPOMIND_API_TOKEN}` in .mcp.json env. Record under S5 in specs/001-repomind-mvp/research.md. Blocks T131.
 - [X] T021 Spike S6: confirm voyage-code-3 default output dimension (1024) and per-request batch limits. Record under S6 in specs/001-repomind-mvp/research.md. Blocks T040.
 
 ---
@@ -274,26 +270,18 @@
 
 ---
 
-## Phase 9: User Story 7 - Ask From an AI Coding Agent (Priority: P2)
+## Phase 9: API Access Tokens
 
-**Goal**: A developer's agent calls `ask_repo` and `analyze_impact` through the MCP stdio server, authenticated with a personal access token, and gets the same results as the web app.
+**Goal**: API clients can create, list, and revoke API access tokens (`rmpat_…`). A revoked token is refused on the REST routes.
 
-**Independent Test**: Connect an agent with a PAT, call both tools on an indexed public repository, and compare the output with the web app.
+### Tests for API Access Tokens
 
-### Tests for User Story 7
+- [X] T123 [P] Create backend/tests/api/test_tokens.py: POST /tokens returns the token once with 201; GET /tokens never includes the token value or hash (FR-043, SC-024); DELETE revokes; a revoked PAT on /ask returns 401.
 
-- [X] T123 [P] [US7] Create backend/tests/api/test_tokens.py: POST /tokens returns the token once with 201; GET /tokens never includes the token value or hash (FR-043, SC-024); DELETE revokes; a revoked PAT on /ask returns 401 (US7 scenario 2).
-- [X] T124 [P] [US7] Create backend/tests/mcp/test_adapter.py: the adapter package imports no retrieval, ingestion, or database module and reads no model or database key variable (constitution, MCP bullet); `ask_repo` and `analyze_impact` send the PAT as a Bearer token to the REST routes; error text for a missing or revoked token never echoes the token; a private or missing URL submitted through the adapter gets the same refusal as the web app (US7 scenarios 2–3).
-- [X] T125 [P] [US7] Create backend/tests/mcp/test_parity.py: the same fixture question through the MCP tool and through REST /ask produces the same answer, citations, confidence, and fallback. The same holds for impact (SC-011 automated part, FR-042).
+### Implementation for API Access Tokens
 
-### Implementation for User Story 7
-
-- [X] T126 [US7] Create backend/app/services/token_service.py with `create_token(principal, label)` (returns the token once and stores only its hash), `list_tokens(principal)` (no values or hashes), and `revoke_token(principal, token_id)`.
-- [X] T127 [US7] Create backend/app/api/routes/tokens.py: `POST /tokens` (201), `GET /tokens`, and `DELETE /tokens/{token_id}` (404 for unknown or foreign IDs). Mount in backend/app/main.py.
-- [X] T128 [P] [US7] Create backend/app/mcp/client.py: an httpx REST client using REPOMIND_API_BASE_URL and `Authorization: Bearer REPOMIND_API_TOKEN`. Map REST error codes to the tool messages in contracts/mcp-tools.md. Never echo the token.
-- [X] T129 [P] [US7] Create backend/app/mcp/format.py with `format_answer` and `format_impact`, producing exactly the text shapes in contracts/mcp-tools.md: citations as `path:start-end`, the file-level note, the not-available text, and the fallback text.
-- [X] T130 [US7] Create backend/app/mcp/server.py: a FastMCP stdio server exposing `ask_repo(question, repo_id)` and `analyze_impact(file_path, repo_id)`, built on client.py and format.py. Entry point `python -m app.mcp.server`. It must import no retrieval, ingestion, or database code (constitution, MCP bullet; T124 tests this).
-- [ ] T131 [US7] Check .mcp.json at the repository root against the spike S5 result (T020) and adjust the env block if variable expansion behaves differently.
+- [X] T126 Create backend/app/services/token_service.py with `create_token(principal, label)` (returns the token once and stores only its hash), `list_tokens(principal)` (no values or hashes), and `revoke_token(principal, token_id)`.
+- [X] T127 Create backend/app/api/routes/tokens.py: `POST /tokens` (201), `GET /tokens`, and `DELETE /tokens/{token_id}` (404 for unknown or foreign IDs). Mount in backend/app/main.py.
 
 ---
 
@@ -326,18 +314,15 @@
 
 ## Phase 11: Polish & Cross-Cutting Concerns
 
-**Purpose**: Evaluation, measurement, logging coverage, deployment, and end-to-end validation.
+**Purpose**: Evaluation, measurement, logging coverage, and end-to-end validation.
 
 - [ ] T145 [P] Create the question sets under backend/evals/questions/ (at least 30 per benchmark repository) and backend/evals/run_eval.py computing citation correctness (SC-003). Runs only on main.
 - [ ] T146 [P] Create backend/evals/benchmark_timing.py: times indexing for about 100-file and about 500-file repositories, and measures /ask p95 (SC-001, SC-002).
 - [ ] T147 [P] Create backend/tests/unit/test_logging_coverage.py: every indexing job and every question emits exactly one log event with timestamp, owner_hash, repo_id, duration_ms, and outcome; no event contains content or secret values (SC-025, FR-044).
 - [X] T148 [P] Create backend/tests/unit/test_usage_recorded.py: each indexing job records embedding_tokens and embedding_requests (FR-045, SC-025).
 - [ ] T149 Enable and verify the gitleaks job and the main-only evals job in .github/workflows/ci.yml. Confirm that no job other than main evals calls a paid API.
-- [ ] T150 Verify that .pre-commit-config.yaml blocks a commit when a test is deliberately broken. Record the result in specs/001-repomind-mvp/quickstart.md section 8.
-- [ ] T151 Deploy the backend to Railway as `api` and `worker` services built from backend/Dockerfile. Run migrations as a release step with DATABASE_OWNER_URL. Confirm the services connect as `repomind_app` (spike S2, T017).
-- [ ] T152 Deploy the frontend to Vercel with VITE_API_BASE_URL. Verify that a preview origin is allowed and an unlisted origin is refused by CORS (SC-023). Document the steps in README.md.
-- [ ] T153 Verify persistence across redeploys: answers are unchanged after the API and worker are redeployed (SC-026).
-- [ ] T154 Run quickstart.md sections 4 through 8 end to end and record the results in specs/001-repomind-mvp/quickstart.md.
+- [ ] T150 Verify that .pre-commit-config.yaml blocks a commit when a test is deliberately broken. Record the result in specs/001-repomind-mvp/quickstart.md section 7.
+- [ ] T154 Run quickstart.md sections 4 through 7 end to end and record the results in specs/001-repomind-mvp/quickstart.md.
 - [X] T155 Run `npm run typecheck` and `npm run build` in frontend/ with strict TypeScript, and `npm run gen:check`. All must pass (FR-038, constitution).
 - [X] T155a [P] Isolation sweep. Run only after US6, when every access function and route exists. Create backend/tests/isolation/test_access_functions.py (every public function in backend/app/db/access.py except the two named exceptions, called as owner B against A's repo_id or job_id, returns no rows or not-found; SC-027). Create backend/tests/isolation/test_cross_owner_exceptions.py for the exceptions in constitution 2.0.1 Principle I: `claim_next_job()` for a queued job owned by A returns exactly job_id, owner_id, and repo_id and locks the row; `token_by_hash()` returns exactly owner_id and revocation status; a test asserts that only backend/app/jobs/ imports the claim wrapper. Create backend/tests/isolation/test_body_owner_ignored.py (B posts to /ask, /ingest, and /impact with body owner_id set to A; only B's identity is used; FR-002, SC-015). Create backend/tests/isolation/test_auth_every_route.py (every route with no credential, an expired session, or a revoked PAT returns 401; SC-015). These run in CI.
 
@@ -350,7 +335,7 @@
 - **Setup (Phase 1)**: No dependencies. Spikes T016–T021 may run in parallel with the other setup tasks.
 - **Foundational (Phase 2)**: Depends on Setup. Blocks every user story.
 - **User stories (Phases 3–10)**: Each depends on Foundational. US2 depends on US1's ingest path. US3 hardens code written in US1 and US5. US5 depends on US1's publish path.
-- **Polish (Phase 11)**: Depends on the stories it covers. T145 and T146 need US1 at least; T151–T155 need everything in scope for release.
+- **Polish (Phase 11)**: Depends on the stories it covers. T145 and T146 need US1 at least; T154 and T155 need everything in scope for release.
 
 ### User Story Dependencies
 
@@ -360,7 +345,7 @@
 - **US4 (P1)**: After US1's pipeline (T071).
 - **US5 (P1)**: After US1's publish (T070).
 - **US6 (P2)**: After US1's pipeline and publish. Extends the pipeline with import links.
-- **US7 (P2)**: After US1 (ask) and US6 (impact) for parity tests. Adds PAT routes that depend only on Foundational.
+- **API access tokens (Phase 9)**: Depend only on Foundational.
 - **US8 (P2)**: After the REST contract is stable (generated types in T050). Frontend tests can start earlier with mocked client responses.
 
 ### Within Each Story
@@ -372,10 +357,9 @@
 ### Spike Gates
 
 - T016 (S1) gates T084 (real visibility client).
-- T017 (S2) gates T029 (RLS migration) and T151.
+- T017 (S2) gates T029 (RLS migration).
 - T018 (S3) gates T041 and T073 (generation and answer prompt).
 - T019 (S4) gates T099 (secret-scan tuning).
-- T020 (S5) gates T131 (.mcp.json).
 - T021 (S6) gates T040 (embedding client).
 
 ---
@@ -419,7 +403,7 @@ PRD section 10 lists citations, the fallback, owner isolation, secret exclusion,
 
 ### Cut Line
 
-If scope must be cut, cut P2 first, as the spec states: US8, then US7, then US6. US8 is the web UI, so the demo needs it or a recorded API walkthrough. US7 is needed for the SC-011 recorded demo. Cutting US6 removes `analyze_impact` in both the web UI and MCP.
+If scope must be cut, cut P2 first, as the spec states: US8, then US6. US8 is the web UI, so the demo needs it or a recorded API walkthrough. Cutting US6 removes impact analysis from the web UI and the REST API.
 
 ### Incremental Delivery
 
@@ -427,8 +411,8 @@ If scope must be cut, cut P2 first, as the spec states: US8, then US7, then US6.
 2. US1: fake-provider end-to-end indexing and answers.
 3. US2–US5: must-ship safety rules.
 4. Live benchmark run (T145, T146) on main with real providers.
-5. US6, US7, US8: P2 features, cut-first.
-6. Polish and deployment (T149–T155).
+5. US6, US8: P2 features, cut-first.
+6. Polish (T145–T150, T154, T155).
 
 ---
 

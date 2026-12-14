@@ -286,6 +286,18 @@
         "summary": "Github Login"
       }
     },
+    "/auth/logout": {
+      "post": {
+        "description": "Revoke this web session. Other sessions and personal access tokens are not affected.",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout"
+      }
+    },
     "/impact": {
       "post": {
         "operationId": "post_impact_impact_post",

@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.retrieval.answer import FALLBACK, AnswerUnavailable, answer_question
+from app.agent.loop import AnswerUnavailable
+from app.retrieval.answer import FALLBACK, answer_question
 from app.retrieval.search import Chunk
 from tests.fakes.generation import FakeGenerationClient
 

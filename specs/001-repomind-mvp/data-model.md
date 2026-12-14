@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Research**: [research.md](research.md)
 
-Every table that holds user data carries `owner_id` and is protected by row-level security (research R3). Column types are logical; exact DDL is written in the first Alembic migration.
+Every table that holds user data carries `owner_id` and is protected by row-level security (research R3). The global `users` and `auth_codes` tables have no `owner_id`, so row-level security is off on them (migration 0007) and the app code controls access. Column types are logical; exact DDL is written in the first Alembic migration.
 
 ---
 
@@ -45,7 +45,7 @@ Constraints: unique `(owner_id, repo_key)`. A repository row is created at submi
 | `requested_at`, `started_at`, `finished_at` | timestamptz | |
 | `lease_expires_at` | timestamptz, null | Set while running; renewed every 30 s |
 | `attempts` | int, default 0 | Requeue limit is 2 |
-| `cancel_requested` | boolean, default false | Set by deletion (research conflict 8) |
+| `cancel_requested` | boolean, default false | Set by deletion (research conflict 7) |
 | `commit_sha` | text, null | |
 | `summary` | jsonb, null | `{files_indexed, skipped: [{file_path, reason}]}` |
 | `usage` | jsonb, null | `{embedding_tokens, embedding_requests, duration_ms}` (FR-045) |
@@ -159,7 +159,7 @@ Job
                        └──cancel_requested at publish─▶ failed (repo_deleted)
 ```
 
-Readiness for `POST /ask` is `repository.has_complete_index`, not the job status (research conflict 1 and 4).
+Readiness for `POST /ask` is `repository.has_complete_index`, not the job status (research conflict 1 and 3).
 
 ---
 
@@ -185,7 +185,7 @@ Deletion (`delete_repository`) is also one transaction. Deleting `repositories` 
 
 ## Validation rules
 
-- `owner_id` is set from the verified session or PAT only. Body fields named `owner_id` are ignored and never read (SC-015).
+- `owner_id` is set from the verified session or API access token only. Body fields named `owner_id` are ignored and never read (SC-015).
 - `repo_key` is lowercased and derived from the parsed URL. Only `https://github.com/{owner}/{name}` is accepted. A trailing `.git` is stripped.
 - `file_path` values are normalized, have no leading `/` and no `..` segments, and are compared exactly as stored.
 - `start_line >= 1`, `end_line >= start_line`.

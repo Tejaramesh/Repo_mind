@@ -3,14 +3,17 @@
 import time
 import uuid
 
+from app.agent.loop import AnswerUnavailable
+from app.agent.tools import RepoTools
 from app.api.deps import Principal
 from app.api.errors import ApiError
 from app.config import get_settings
 from app.db import access
+from app.llm.fallback import with_fallback
 from app.observability.hashing import owner_hash
 from app.observability.logging import log_event
 from app.ratelimit import question_limiter
-from app.retrieval.answer import AnswerUnavailable, answer_question
+from app.retrieval.answer import answer_question
 from app.retrieval.search import retrieve
 
 # Development-only defaults. Production must set RETRIEVAL_MIN_SCORE and RETRIEVAL_HIGH_SCORE (T022).
@@ -53,7 +56,9 @@ def ask(principal: Principal, repo_id: uuid.UUID, question: str, providers) -> d
     min_score, high_score = thresholds()
     try:
         chunks = retrieve(providers.embedding, principal.owner_id, repo_id, question)
-        result = answer_question(question, chunks, providers.generation, min_score, high_score)
+        tools = RepoTools(principal.owner_id, repo_id, providers.embedding, chunks)
+        generation = with_fallback(providers.generation, providers.fallback)
+        result = answer_question(question, chunks, generation, min_score, high_score, tools=tools)
     except AnswerUnavailable as exc:
         log_event(
             "question",

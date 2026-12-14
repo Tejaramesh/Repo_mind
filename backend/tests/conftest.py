@@ -1,7 +1,7 @@
 """Shared test harness (T043).
 
 Requires two environment variables, so isolation tests cannot skip silently:
-  TEST_OWNER_URL     owner role (migrations, fixtures). Example: postgresql+psycopg://postgres:...@localhost:5433/repomind_test
+  TEST_OWNER_URL     owner role (migrations, fixtures). Example: postgresql+psycopg://postgres:...@localhost:5432/repomind_test (never the app database)
   TEST_DATABASE_URL  application role repomind_app on the same database.
   TEST_APP_PASSWORD  password set for repomind_app at test start (never committed).
 """

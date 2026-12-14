@@ -1,40 +1,111 @@
 # RepoMind
 
 RepoMind answers cited questions about a public GitHub repository and shows file-level impact analysis.
-Only public repositories are accepted. Indexed data persists until you delete it.
+You sign in with GitHub, index a public repository, then ask questions about it or check which files depend on a file you pick.
 
-## Pinned models
+- Only public repositories are accepted.
+- Indexed repository content and its embeddings are stored until you delete them with the delete action. Deleting removes RepoMind's stored data only. The GitHub repository is not changed.
+- RepoMind only reads repository content. It never edits files or writes to GitHub.
 
-- Generation: `gemma-4-26b-a4b-it` (Google AI Studio)
-- Embeddings: `gemini-embedding-001` at 1,024 dimensions, Gemini API free tier (replaces `voyage-code-3`; no indexed data existed before the change)
+## How it works
 
-A test fails if the configured generation model differs from the ID above.
+1. **Ingest.** The API checks that the repository is public, using an unauthenticated GitHub request, before any row is written. A private and a missing repository get the same refusal. The worker then shallow-clones the repository into a temporary directory, walks the files, and skips files it must not read (such as `.env`, `*.pem`, `id_rsa*`, `credentials.json`, and `*.key`). Every other eligible file is scanned for secrets, and a file with a detected secret is excluded. The clone is deleted when the job ends, including on failure.
+2. **Chunk.** Python files are split by their syntax tree (`ast`). JavaScript and TypeScript files are split with tree-sitter. Other text files are split into windows of up to 1,500 characters with a 150-character overlap.
+3. **Embed.** Each chunk is embedded by the configured embedding provider and stored in Postgres with pgvector. Python, JavaScript, and TypeScript import statements are also recorded as a file-level import graph.
+4. **Publish.** Chunks, embeddings, and graph rows are written to staging tables and published in one transaction. A failed job leaves the previous complete index in place. A repository is not ready for questions until its first index is published.
+5. **Retrieve.** A question is embedded and matched against the top 8 chunks of the caller's own repository.
+6. **Answer with citations.** The generation model answers from the retrieved chunks and cites them by number. The server maps each citation to a file path and line range, and drops citations that do not match a retrieved chunk. If the best score is below `RETRIEVAL_MIN_SCORE`, or no valid citation remains, the answer is exactly `I don't have enough information in this repo.` Otherwise the answer carries `high` or `low` confidence, based on `RETRIEVAL_HIGH_SCORE`.
+7. **Impact analysis.** For a file in the index, a breadth-first walk over the reverse import graph lists the files that depend on it, each with its depth. Direct dependents are depth 1. Every result states that the analysis is file-level and does not assess functions or call graphs. Files without import analysis report that dependency information is not available, not zero dependents.
 
-## Environment variables (names only)
+Every read and write is limited to the signed-in owner's data. The access functions add the owner filter, and Postgres row-level security is a second layer. The app connects as a non-owner role.
 
-Set these in your local environment or the hosting platform. Never commit values.
+## Tech stack
 
-- `DATABASE_URL` (application role `repomind_app`), `DATABASE_OWNER_URL` (migrations only)
+- **Backend:** Python 3.12, FastAPI, Uvicorn, SQLAlchemy 2 (Core), Alembic, PostgreSQL 16 with pgvector, uv.
+- **Ingestion:** GitPython, detect-secrets, Python `ast`, tree-sitter (JavaScript and TypeScript).
+- **Models:** generation with `anthropic/claude-haiku-5.5` through OpenRouter (tool calling). Embeddings use `openai/text-embedding-3-small` through OpenRouter at 1,024 dimensions. `EMBEDDING_PROVIDER` defaults to `openrouter`; `gemini` and `local` (fastembed) remain selectable. Changing the provider or model requires re-indexing every repository.
+- **Frontend:** React, TypeScript (strict), Vite, Tailwind CSS, openapi-typescript for generated API types.
+
+The generation model ID is pinned in `backend/app/config.py`. A test fails if the configured model differs from `anthropic/claude-haiku-5.5`.
+
+## Local setup
+
+**Prerequisites:** Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22 LTS, and a Supabase project (Postgres 16 with pgvector).
+
+1. **Register a GitHub App for sign-in only.** Grant it **no repository permissions**. Set its callback URL to the API's `/auth/github/callback` route (for local runs, `http://localhost:8000/auth/github/callback`). The sign-in flow requests no scope, and RepoMind does not keep the GitHub user token.
+2. **Set the environment variables.** Put the values in a git-ignored `.env` file at the repository root. The backend reads that file only when it is passed with `--env-file ../.env`, so every backend command below includes that flag. Exporting the variables in your shell also works. The names are listed below. Never commit values.
+3. **Set up the database.** RepoMind uses a Supabase Postgres project. Put its connection strings in `DATABASE_URL` (role `repomind_app`) and `DATABASE_OWNER_URL` (owner role). Migration 0001 enables the `vector` extension, which Supabase provides.
+4. **Install the backend.** `uv sync --project backend`
+5. **Run migrations as the owner role.** `cd backend && uv run --env-file ../.env alembic upgrade head`. Migration 0007 turns row-level security off on the `users` and `auth_codes` tables. They have no `owner_id` column. With RLS on and no policy, the app role could not insert into them, and sign-in failed.
+6. **Install the frontend.** `npm ci --prefix frontend`
+7. **Run the API** (terminal 1): `cd backend && uv run --env-file ../.env uvicorn app.main:app --reload --port 8000`
+8. **Run the indexing worker** (terminal 2): `cd backend && uv run --env-file ../.env python -m app.jobs.worker`
+9. **Run the frontend** (terminal 3): `VITE_API_BASE_URL=http://localhost:8000 npm run --prefix frontend dev`, then open `http://localhost:5173`.
+
+The API and the worker are separate processes. Start both, or indexing jobs stay queued.
+
+## Environment variables
+
+Names only. Set values in your local environment. Never commit them.
+
+**Database**
+- `DATABASE_URL`: API and worker, role `repomind_app`.
+- `DATABASE_OWNER_URL`: migrations only, owner role.
+
+**GitHub sign-in**
 - `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`
-- `SESSION_SIGNING_KEY`, `LOG_HASH_KEY`
-- `VOYAGE_API_KEY`, `GOOGLE_API_KEY`
-- `FRONTEND_ORIGIN`, `FRONTEND_PREVIEW_PROJECT`
-- `RETRIEVAL_MIN_SCORE`, `RETRIEVAL_HIGH_SCORE` (required in production)
-- `VITE_API_BASE_URL` (frontend build)
-- `REPOMIND_API_BASE_URL`, `REPOMIND_API_TOKEN` (MCP adapter, developer machine)
+- `GITHUB_OAUTH_REDIRECT_URL`: the callback URL registered on the GitHub App.
 
-## GitHub App sign-in
+**Sessions and logs**
+- `SESSION_SIGNING_KEY`: signs session tokens.
+- `LOG_HASH_KEY`: keys the HMAC that hashes owner IDs in logs.
 
-Create a GitHub App for sign-in only. Grant **no repository permissions**. The sign-in flow requests no scope and
-RepoMind does not keep the GitHub user token.
+**Models**
+- `GOOGLE_API_KEY` (or `GEMINI_API_KEY`): embeddings only when `EMBEDDING_PROVIDER=gemini`. Not used for generation.
+- `EMBEDDING_PROVIDER`: `openrouter` (default), `gemini`, or `local`.
+- `OPENROUTER_API_KEY`: generation and embeddings. The OpenRouter workspace guardrail must allow `anthropic/claude-haiku-5.5` and `openai/text-embedding-3-small`.
 
-## Local development
+**Retrieval thresholds**
+- `RETRIEVAL_MIN_SCORE`, `RETRIEVAL_HIGH_SCORE`: set from the evaluation set. Required when `APP_ENV` is `production`. The minimum must not exceed the high value.
 
-    docker compose up -d db
-    uv sync --project backend
-    uv run --project backend pytest backend/tests
+**Web and app**
+- `FRONTEND_ORIGIN`: the one browser origin allowed by CORS. Defaults to `http://localhost:5173`.
+- `APP_ENV`: `development` by default.
+- `VITE_API_BASE_URL`: frontend build setting, the API base URL.
 
-## Data retention
+**Tests only**
+- `TEST_OWNER_URL`: owner role for migrations and fixtures.
+- `TEST_DATABASE_URL`: application role `repomind_app` on the same test database.
+- `TEST_APP_PASSWORD`: password set for `repomind_app` at the start of a test run.
 
-Indexed repository content and its embeddings are stored until you delete them with the delete action.
-Deleting removes RepoMind's stored data only. The GitHub repository is not changed.
+## Tests and lint
+
+    cd backend && uv run ruff check app tests && uv run ruff format --check app tests
+    cd backend && uv run pytest
+    npm run --prefix frontend typecheck
+    npm run --prefix frontend test
+
+The backend test suite refuses to start unless `TEST_OWNER_URL`, `TEST_DATABASE_URL`, and `TEST_APP_PASSWORD` are set. Export them in your shell. Do not put them in `.env`. They must point at a separate Postgres 16 database with pgvector, never the database in `DATABASE_URL`. For example, use a second Supabase project or a local Postgres: `postgresql+psycopg://postgres:<password>@localhost:5432/repomind_test`.
+
+**Caution:** The test harness truncates the owner tables before every test, and at the start of each run it sets the password of `repomind_app` to `TEST_APP_PASSWORD`. Postgres roles are shared across a whole cluster. A test database on the same cluster as your app database would erase its data and break its sign-in. Keep the test database in a separate project or cluster.
+
+The tests use fake model and GitHub clients, so they make no network or paid calls.
+
+To regenerate the frontend API types after an API change:
+
+    cd backend && uv run python -m app.api.export_openapi > openapi.json
+    npm run --prefix frontend gen
+
+The first command writes `backend/openapi.json`, which the second reads. Re-run both after any API change so the committed types match the schema.
+
+## API overview
+
+The REST API serves the web app and any API client. Every data route needs `Authorization: Bearer <token>`. The token is either a session token from the web sign-in or an API access token (`rmpat_…`) created with `POST /tokens`.
+
+- **Sign-in:** `GET /auth/github/login`, `GET /auth/github/callback`, `POST /auth/exchange`, `POST /auth/logout`, `GET /me`
+- **API access tokens:** `POST /tokens`, `GET /tokens`, `DELETE /tokens/{token_id}`
+- **Indexing:** `POST /ingest`, `GET /jobs/{job_id}`
+- **Repositories:** `GET /repos`, `DELETE /repos/{repo_id}`
+- **Questions and impact:** `POST /ask`, `POST /impact`
+
+Full request and response shapes, error codes, and status codes are in [specs/001-repomind-mvp/contracts/rest-api.md](specs/001-repomind-mvp/contracts/rest-api.md).

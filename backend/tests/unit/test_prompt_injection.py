@@ -30,9 +30,7 @@ def test_cited_answer_is_kept_and_injected_text_does_not_change_the_answer() -> 
     assert [c.file_path for c in result.citations] == ["notes.md"]
 
 
-def test_generation_call_has_no_tool_configuration() -> None:
+def test_generation_without_a_tool_executor_offers_no_tools() -> None:
     gen = FakeGenerationClient([json.dumps({"answer": "x", "citations": [{"chunk_index": 0}]})])
     answer_question("q", [_injected_chunk()], gen, 0.3, 0.6)
-    system, user = gen.calls[0]
-    assert "tool" not in system.lower() and "function" not in system.lower()
-    assert "tools" not in user.lower()
+    assert gen.offered == [[]]

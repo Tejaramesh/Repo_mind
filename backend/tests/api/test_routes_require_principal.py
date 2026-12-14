@@ -8,7 +8,11 @@ import uuid
 
 import pytest
 
-SIGN_IN = {"/auth/github/login", "/auth/github/callback", "/auth/exchange"}
+SIGN_IN = {
+    "/auth/github/login",
+    "/auth/github/callback",
+    "/auth/exchange",
+}
 
 
 @pytest.mark.asyncio

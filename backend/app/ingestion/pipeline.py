@@ -149,6 +149,8 @@ def run_job(
             requests = 0
             access.set_job_progress(owner_id, repo_id, job_id, 0, len(pieces))
             for start in range(0, len(pieces), EMBED_BATCH):
+                # Stop at once if the repository was deleted while this job was embedding.
+                access.assert_job_active(owner_id, repo_id, job_id)
                 batch = pieces[start : start + EMBED_BATCH]
                 vectors, batch_tokens = providers.embedding.embed_documents(
                     [p.content for _, p in batch]

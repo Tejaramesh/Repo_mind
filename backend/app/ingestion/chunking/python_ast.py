@@ -6,8 +6,7 @@ the whole file.
 
 import ast
 
-from app.config import CHUNK_MAX_CHARS
-from app.ingestion.chunking.text_windows import Piece, split_unit
+from app.ingestion.chunking.text_windows import Piece, pack_units, span_units, split_unit
 
 
 def _unit_span(node: ast.stmt) -> tuple[int, int]:
@@ -25,25 +24,15 @@ def chunk_python(text: str) -> list[Piece]:
     except SyntaxError:
         return split_unit(lines, 1)
 
-    spans: list[tuple[int, int]] = []
+    units: list[Piece] = []
     cursor = 1
     total = len(lines)
     for node in tree.body:
         start, end = _unit_span(node)
         if start > cursor:
-            spans.append((cursor, start - 1))  # module-level code between units
-        spans.append((start, end))
+            units.extend(span_units(lines, cursor, start - 1))  # module-level code between units
+        units.extend(span_units(lines, start, end))
         cursor = end + 1
     if cursor <= total:
-        spans.append((cursor, total))
-
-    pieces: list[Piece] = []
-    for start, end in spans:
-        if end < start:
-            continue
-        body = lines[start - 1 : end]
-        if sum(len(line) for line in body) <= CHUNK_MAX_CHARS:
-            pieces.append(Piece(start, end, "".join(body)))
-        else:
-            pieces.extend(split_unit(body, start))
-    return pieces
+        units.extend(span_units(lines, cursor, total))
+    return pack_units(units)

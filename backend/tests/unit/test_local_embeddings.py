@@ -55,7 +55,7 @@ def test_provider_setting_selects_local_or_gemini(monkeypatch) -> None:
         monkeypatch.setenv("EMBEDDING_PROVIDER", "gemini")
         get_settings.cache_clear()
         assert isinstance(providers._embedding_for(get_settings()), GeminiEmbeddings)
-        monkeypatch.setenv("EMBEDDING_PROVIDER", "openrouter")
+        monkeypatch.setenv("EMBEDDING_PROVIDER", "unknown-provider")
         get_settings.cache_clear()
         with pytest.raises(RuntimeError, match="EMBEDDING_PROVIDER"):
             providers._embedding_for(get_settings())

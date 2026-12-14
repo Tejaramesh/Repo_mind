@@ -109,22 +109,6 @@ A user picks a file in an indexed repository and sees the files that directly or
 
 ---
 
-### User Story 7 - Ask from an AI coding agent (Priority: P2)
-
-A developer using an AI coding agent such as Claude Code or Claude Desktop can ask a repository question and run an impact analysis through two named tools, `ask_repo` and `analyze_impact`. Each tool call is tied to that developer's personal access token, follows the same rules as the web interface, and returns the same answers.
-
-**Why this priority**: Agents are one of the three target users. The capability is in the MVP but is not a must-ship item.
-
-**Independent Test**: Connect an agent with a personal access token, then call `ask_repo` and `analyze_impact` on an indexed public repository. The results must match those from the web interface.
-
-**Acceptance Scenarios**:
-
-1. **Given** a valid personal access token and an indexed repository, **When** the agent calls `ask_repo`, **Then** the agent receives an answer with citations in the same form the web interface shows.
-2. **Given** an unknown or revoked personal access token, **When** an agent makes a tool call, **Then** the call is refused.
-3. **Given** a private or missing repository URL, **When** the agent tries to index it, **Then** the call receives the same refusal as the web interface.
-
----
-
 ### User Story 8 - Use RepoMind in a web interface (Priority: P2)
 
 A user signs in with GitHub and works in a single chat-style page. They enter a public repository URL or pick one of their indexed repositories. They watch indexing progress, ask questions, read cited answers, run impact analyses, and delete their data.
@@ -166,7 +150,7 @@ A user signs in with GitHub and works in a single chat-style page. They enter a 
 **Sign-in and identity**
 
 - **FR-001**: Users MUST sign in with their GitHub account before using any feature. Sign-in verifies identity only and grants no repository permissions.
-- **FR-002**: The identity behind every request MUST come only from the verified sign-in or personal access token. Requests MUST NOT be able to name whose data is used.
+- **FR-002**: The identity behind every request MUST come only from the verified sign-in or API access token. Requests MUST NOT be able to name whose data is used.
 - **FR-003**: No GitHub access token MUST be stored after sign-in. An expired session MUST require the user to sign in again.
 
 **Indexing**
@@ -219,28 +203,27 @@ A user signs in with GitHub and works in a single chat-style page. They enter a 
 - **FR-037**: Every search, dependency lookup, and job lookup MUST be limited to the requesting user's own data for the requested repository. This restriction MUST be enforced in one shared place that every feature uses, so no feature can bypass it.
 - **FR-038**: A repository that becomes private after indexing MUST keep answering from its stored index until the owner deletes it. Re-indexing MUST refuse it.
 - **FR-039**: RepoMind MUST only read repository content. It MUST NOT edit files or write to GitHub.
-- **FR-040**: Only the production web origin and its preview deployments MAY call the service from a browser. Every other origin MUST be refused. Authentication MUST still be required on every call.
+- **FR-040**: Only the configured web frontend origin MAY call the service from a browser. Every other origin MUST be refused. Authentication MUST still be required on every call.
 
 **Interfaces**
 
 - **FR-041**: The web interface MUST provide: GitHub sign-in; a list of the user's indexed repositories; a public repository URL input; the authorization confirmation; indexing status; a chat-style question view with openable citations; impact analysis; and the delete action with confirmation.
-- **FR-042**: AI coding agents MUST be able to call `ask_repo` (question and repository) and `analyze_impact` (file and repository). Each call MUST use the user's personal access token, follow the same rules as the web interface, and return the same results.
-- **FR-043**: Personal access tokens MUST be stored so that RepoMind cannot reveal them after creation.
+- **FR-043**: API access tokens MUST be stored so that RepoMind cannot reveal them after creation.
 
 **Operations and cost**
 
 - **FR-044**: Every indexing job and every question MUST be logged with timestamp, a hashed user identifier, repository identifier, duration, and outcome.
 - **FR-045**: Model and embedding usage MUST be recorded per indexing job so the cost per repository can be observed.
-- **FR-046**: Indexed data MUST survive redeployments of the service.
+- **FR-046**: Indexed data MUST survive restarts of the API and worker processes.
 
 ### Key Entities
 
-- **User**: A person signed in with their GitHub account. Owns indexed repositories and personal access tokens. Identified only by their verified sign-in identity.
+- **User**: A person signed in with their GitHub account. Owns indexed repositories and API access tokens. Identified only by their verified sign-in identity.
 - **Indexed Repository**: A public repository a user has indexed. Belongs to exactly one user. Has its source address, status (queued, running, done, failed), the time it was indexed, and a reference to the code version it reflects.
 - **Passage**: A section of a source file, with its file path, start and end lines, and text. Belongs to one user and one indexed repository.
 - **Dependency Link**: A record that one file imports another file within the same indexed repository.
 - **Indexing Job**: A background task that indexes one repository. Has a status, a summary of indexed and skipped files, and the reason for each skip.
-- **Personal Access Token**: A credential a user creates so that an AI coding agent can call RepoMind's tools on their behalf.
+- **API Access Token**: A credential (`rmpat_…`) a user creates so that an API client can call RepoMind's REST API on their behalf.
 - **Answer**: A response to a question, containing the answer text, its citations, and its confidence (high or low), or the fallback message.
 
 ## Success Criteria *(mandatory)*
@@ -257,7 +240,6 @@ A user signs in with GitHub and works in a single chat-style page. They enter a 
 - **SC-008**: In automated tests, a repository that has become private after indexing keeps answering until it is deleted, and re-indexing it is refused in 100% of cases.
 - **SC-009**: A file containing a planted fake API key is excluded, listed with reason `secret_detected`, and the key value appears in no summary, answer, or log.
 - **SC-010**: Impact analysis on a known file in the test repository returns all of its known direct and indirect dependents, each at the correct depth.
-- **SC-011**: In a recorded demo, an AI coding agent answers a question about a public repository and runs an impact analysis on it, using the two named tools.
 - **SC-012**: A user's sixth indexed repository is refused. Re-indexing an already indexed repository does not count toward the limit. The 21st question within one minute is refused.
 - **SC-013**: After a failed indexing job, no content from that job is visible in any question or impact analysis.
 - **SC-014**: In an end-to-end demo, a user signs in on the web interface, enters a public repository URL, indexes it, asks a question, receives a cited answer, and deletes the data.
@@ -269,17 +251,17 @@ A user signs in with GitHub and works in a single chat-style page. They enter a 
 - **SC-020**: In tests with fixed relevance scores, answers between the minimum and high thresholds show `confidence: low`, and answers at or above the high threshold show `confidence: high`.
 - **SC-021**: In tests where repository content contains instructions, the answers still follow the answer rules (citations, exact fallback message) and do not carry out those instructions.
 - **SC-022**: The sign-in grant requests no repository permissions. No operation writes to a GitHub repository.
-- **SC-023**: Browser requests from the production web origin and its preview deployments succeed. Requests from any other origin are refused. Unauthenticated calls are refused from all origins.
-- **SC-024**: A personal access token cannot be displayed again after it is created. No response or stored view reveals it.
+- **SC-023**: Browser requests from the configured web frontend origin succeed. Requests from any other origin are refused. Unauthenticated calls are refused from all origins.
+- **SC-024**: An API access token cannot be displayed again after it is created. No response or stored view reveals it.
 - **SC-025**: 100% of indexing jobs and questions produce a log entry with timestamp, hashed user identifier, repository identifier, duration, and outcome. 100% of indexing jobs record usage figures. No log entry contains repository content or secret values.
-- **SC-026**: Indexed repositories remain available, with their answers unchanged, after the service is redeployed.
+- **SC-026**: Indexed repositories remain available, with their answers unchanged, after the API and worker are restarted.
 - **SC-027**: Automated isolation tests cover every feature that reads indexed data (questions, impact analysis, repository listing, deletion, job status), and all of them pass.
 - **SC-028**: In automated tests, 100% of answers are generated by the model ID pinned in the README, and a test fails if the configured model ID differs from the pinned one.
 
 ## Assumptions
 
-- **Scope**: This one feature covers the full MVP in `docs/PRD.md` version 1.0.0. It is public repositories only. Stories P2 (impact analysis, agent tools, web interface) are in the MVP but are not must-ship. If scope must be cut, cut P2 first.
-- **Technology is out of scope here**: Languages, frameworks, hosting, AI models, storage, and the agent protocol are deliberately absent from this spec. They are defined in `docs/PRD.md` sections 11 and 12, and they belong in the plan, where the constitution (`.specify/memory/constitution.md`) applies.
+- **Scope**: This one feature covers the full MVP in `docs/PRD.md` version 1.0.0. It is public repositories only. Stories P2 (impact analysis, web interface) are in the MVP but are not must-ship. If scope must be cut, cut P2 first.
+- **Technology is out of scope here**: Languages, frameworks, AI models, and storage are deliberately absent from this spec. They are defined in `docs/PRD.md` sections 11 and 12, and they belong in the plan, where the constitution (`.specify/memory/constitution.md`) applies.
 - **Public-only**: Only public repositories are accepted. The refusal of private and missing URLs is the single rule that covers private repositories. No private-repository access, installation, or approval flow exists.
 - **Sign-in is identity only**: GitHub sign-in verifies who the user is and grants no repository permissions. No GitHub token is stored, so there is nothing to encrypt or renew.
 - **Per-user indexing**: Each user indexes repositories under their own account. Data is not shared between users, so a public repository indexed by two users is stored and processed twice.

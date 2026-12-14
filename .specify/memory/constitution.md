@@ -1,49 +1,46 @@
 <!--
 SYNC IMPACT REPORT (temporary review scratch; remove this comment before committing)
 
-Version change: 2.0.0 -> 2.0.1 (PATCH).
-Reason: states the write scope of the existing `claim_next_job()` exception (status, lease, and attempt
-count of queued and expired-lease rows, including requeue and fail-on-expiry). The reaper is folded into
-that function, so no new exception is added. Owner: if you consider this a widening of Principle I,
-it is a MAJOR bump under the versioning policy instead.
+Version change: 3.0.0 -> 4.0.0 (MAJOR).
+Reason: redefines the Principle V rule that the model has no tools. The model may now call a fixed set
+of read-only, owner-scoped repository tools, within a round limit. Under the versioning policy, a
+redefinition of a rule is MAJOR. Owner: if you consider this an expansion of guidance, set 3.1.0 instead.
+Amendment pending owner approval before merge (Governance, amendment procedure).
 
-Modified content (2026-12-08), version 2.0.1:
-- Principle I: the `claim_next_job()` bullet now states the write scope. The separate reaper is removed
-  from the design; expired leases are handled inside the claim function.
+Modified content (2026-12-14), version 4.0.0:
+- Principle V, tool bullet: the model MUST NOT have repository-acting tools is replaced by an allowance
+  for three read-only tools (search_code, read_file, list_dependents), with the owner and repository
+  server-fixed, no writes, data delimiting, and a round cap.
+- Technology and Operational Constraints, generation bullet: now `anthropic/claude-haiku-5.5` through OpenRouter (replaces Gemma on Google AI Studio). Repository content is sent to OpenRouter. OpenRouter Gemma added as a fallback when Google AI Studio is unavailable. Repository content sent to OpenRouter leaves Google AI Studio, so this is a data-handling change. Approved by the user in conversation; the amendment procedure still applies before merge.
+- Technology and Operational Constraints, embeddings and testing bullets: `voyage-code-3` replaced by
+  OpenRouter `openai/text-embedding-3-small` (1,024 dimensions). Same pending amendment as Principle V.
+- Dependent artifacts: docs/PRD.md (prompt-injection and embedding rows), specs/002-agent-tools/.
 
-Modified content (2026-12-08), version 2.0.0:
-- Principle I, Owner Isolation: added a bullet naming two exceptions to the owner-filter rule:
-  `claim_next_job()` (the worker's cross-owner job claim) and `token_by_hash()` (PAT lookup before
-  the owner is known). Each is limited to the fields and callers stated in the bullet. The
-  Verification line now also requires tests for both exceptions.
-- Principles II through VI and the Technology and Operational Constraints: unchanged.
+Earlier report, version 3.0.0 (2026-12-12):
+Reason: removes a governance rule. The MCP bullet in Technology and Operational Constraints is deleted
+(the MCP server, its REST-only calling rule, and its no-credentials and no-import requirements). Removal
+of a rule is a backward-incompatible change under the versioning policy, so it is MAJOR. Owner: if you
+consider removing a constraint that no longer applies to be MINOR, set 2.1.0 instead.
 
-Prior change (1.1.0, 2026-12-07):
-- Technology and Operational Constraints, MCP bullet.
-  Old: "The MCP server MUST call the same service layer as the REST routes and MUST NOT duplicate
-  retrieval logic."
-  New: the MCP server calls the backend's REST routes with the user's personal access token; it MUST
-  NOT import retrieval, ingestion, or database code; it MUST hold no model or database credentials;
-  it MUST NOT duplicate retrieval logic.
-- Principles I through VI: unchanged. The new credential prohibition is consistent with Principle IV
-  (model and embedding keys exist only in server environment variables).
-
-Principles (no renames): I. Owner Isolation (NON-NEGOTIABLE); II. Public Repositories Only
-(NON-NEGOTIABLE); III. Read-Only Access to Source Repositories; IV. Secrets and Credentials Never
-Leak (NON-NEGOTIABLE); V. Grounded, Cited, Scope-Honest Answers; VI. Atomic Indexing and
-User-Controlled Data.
+Modified content (2026-12-12), version 3.0.0:
+- Technology and Operational Constraints, MCP bullet: removed (the product has no MCP server).
+- Technology and Operational Constraints, CORS bullet: narrowed to the configured web frontend origin
+  (the Vercel preview pattern is removed). Rejection of other origins and auth on every call are unchanged.
+- Technology and Operational Constraints, storage and frontend bullets: hosting wording removed
+  ("managed Postgres"; "redeploys" becomes "restarts"; "deployed as a static build" becomes "built as a
+  static bundle"). No requirement strength changed.
+- Principles I through VI: unchanged.
 
 Added sections: none. Removed sections: none.
 
-Dependent artifacts (2.0.0), edited in the same change:
-- specs/001-repomind-mvp/plan.md: Constitution Check, Principle I row (exceptions stated; open
-  claim issue removed).
-- specs/001-repomind-mvp/tasks.md: T064 (owner-decision flag removed; exception cited); T155a
-  (the two exceptions are tested by their own assertions, not by the sweep).
-- specs/001-repomind-mvp/research.md: worker claim note cites constitution 2.0.1 (reaper folded into the claim).
-Checked, no change needed: docs/PRD.md (no owner-filter wording conflicts), data-model.md,
-quickstart.md, contracts/.
+Prior versions: 2.0.1 (2026-12-08, Principle I write-scope wording), 2.0.0 (2026-12-08, Principle I
+named exceptions), 1.1.0 (2026-12-07, MCP bullet). The scratch reports for those versions were removed.
 
+Dependent artifacts (3.0.0), edited in the same change: README.md, docs/PRD.md, specs/001-repomind-mvp/
+(spec.md, plan.md, research.md, data-model.md, quickstart.md, contracts/rest-api.md,
+checklists/requirements.md, tasks.md), to remove MCP and hosting content.
+Principle I text is unchanged, so the "constitution 2.0.1" citations of its exceptions in code comments and
+spec files still point at the text they describe.
 Deferred TODOs: none.
 -->
 
@@ -136,7 +133,11 @@ rules are enforced before data leaves the clone, not after.
 - Every non-fallback answer MUST carry a confidence of `high` or `low`, computed from the two tuned
   thresholds.
 - Retrieved repository content MUST be passed to the model as data, never as instructions. The model
-  MUST NOT have tools that act on the repository.
+  MAY call only the read-only repository tools in `app/agent/tools.py` (search indexed passages, read a
+  file's indexed passages, get a repository overview, list dependents). Each tool MUST read through `app/db/access.py` with the
+  owner and repository fixed by the server, MUST NOT write, and MUST NOT return content outside the
+  index. Tool results MUST be delimited as data. Each request MUST stop after a fixed number of tool
+  rounds, and tools MUST be withheld after that limit.
 - Impact analysis MUST state, in both the API response and the UI, that it is file-level only. It
   MUST NOT claim function-level or call-graph precision.
 - Impact analysis for a file that is not in the index MUST return HTTP 404 and MUST NOT guess.
@@ -161,24 +162,15 @@ fallback target (100%) are measured, so these rules are testable.
 
 - The backend MUST use FastAPI with Uvicorn. Python dependencies MUST be managed by uv through
   `pyproject.toml` and `uv.lock`. A `requirements.txt` MUST NOT be added.
-- Storage MUST be PostgreSQL with pgvector on managed Postgres. Indexed data MUST survive backend
-  redeploys.
-- Generation MUST use `gemma-4-26b-a4b-it` on Google AI Studio, the only chat model. Its model ID MUST
-  be documented in the README.
-  Embeddings MUST use `voyage-code-3` (1,024 dimensions).
-  Any model change MUST be documented in the README, and existing embeddings MUST be regenerated
-  before they are compared with embeddings from a new model.
+- Storage MUST be PostgreSQL with pgvector. Indexed data MUST survive backend and worker restarts.
+- Generation MUST use `anthropic/claude-haiku-5.5` through OpenRouter, the only chat model. Its model ID MUST be pinned in `app/config.py` (`GENERATION_MODEL`) and matched to the README by a test.
 - Chunking MUST be custom and structure-aware: `ast` for Python, tree-sitter for JavaScript and
   TypeScript. A RAG framework MUST NOT be adopted.
-- All model and embedding calls MUST happen in the backend. The MCP server MUST expose its tools by
-  calling the backend's REST routes with the user's personal access token. It MUST NOT import
-  retrieval, ingestion, or database code, MUST hold no model or database credentials, and MUST NOT
-  duplicate retrieval logic.
-- The frontend MUST be a React, TypeScript, and Vite single-page app with Tailwind CSS, deployed as a
-  static build with no server-side code. It MUST call the backend only through the single typed
+- All model and embedding calls MUST happen in the backend.
+- The frontend MUST be a React, TypeScript, and Vite single-page app with Tailwind CSS, built as a
+  static bundle with no server-side code. It MUST call the backend only through the single typed
   client in `src/api/`.
-- CORS MUST allow only the production Vercel origin and the preview pattern
-  `https://<project>-*.vercel.app`. Every other origin MUST be rejected. Authentication MUST still be
+- CORS MUST allow only the configured web frontend origin. Every other origin MUST be rejected. Authentication MUST still be
   required on every call.
 - Each ingestion job and each question MUST emit a structured log containing timestamp, hashed owner
   ID, repository ID, duration, and outcome.
@@ -195,7 +187,7 @@ fallback target (100%) are measured, so these rules are testable.
   test fails.
 - CI MUST run lint, tests, a generated-type check, a strict TypeScript build, and secret scanning
   (gitleaks) on every push. `main` MUST stay green.
-- Unit and API tests MUST mock the Google AI Studio, Voyage, and GitHub clients. CI MUST NOT call paid model
+- Unit and API tests MUST mock the Google AI Studio, OpenRouter, and GitHub clients. CI MUST NOT call paid model
   APIs or GitHub with real credentials.
 - Live model tests and the citation evaluation MUST run only on `main`, using CI secrets.
 - Owner-isolation and deletion tests MUST run in CI and MUST pass on
@@ -227,4 +219,4 @@ MUST check the diff for owner filters, GitHub permission scopes, log contents, a
 Any change that departs from a principle MUST be justified in the pull request description and
 MUST NOT be merged without an amendment.
 
-**Version**: 2.0.1 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-08
+**Version**: 4.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-14

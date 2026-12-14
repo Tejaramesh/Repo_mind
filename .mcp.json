@@ -1,12 +1,13 @@
 {
-  "mcpServers": {
-    "repomind": {
-      "command": "uv",
-      "args": ["run", "--project", "backend", "python", "-m", "app.mcp.server"],
-      "env": {
-        "REPOMIND_API_BASE_URL": "${REPOMIND_API_BASE_URL}",
-        "REPOMIND_API_TOKEN": "${REPOMIND_API_TOKEN}"
-      }
+    "mcpServers":{
+        "github-mcp-claude-code":{
+            "type":"http",
+            "url":"https://api.githubcopilot.com/mcp/",
+            "headers": { "Authorization": "Bearer ${GITHUB_PAT}" }
+
+        }
+
     }
-  }
+
+
 }

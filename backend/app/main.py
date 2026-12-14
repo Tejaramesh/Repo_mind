@@ -28,6 +28,8 @@ class Providers:
     visibility: Any = None
     cloner: Any = None
     extras: dict[str, Any] = field(default_factory=dict)
+    # Gemma on OpenRouter, used when generation fails on the primary (see app/llm/fallback.py).
+    fallback: Any = None
 
 
 def cors_preview_regex(project: str) -> str | None:
@@ -71,6 +73,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     app.include_router(repos_routes.router)
     app.include_router(impact_routes.router)
     app.include_router(tokens_routes.router)
+
     return app
 
 

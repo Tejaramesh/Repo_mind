@@ -4,7 +4,7 @@
 
 Stack and numeric limits come from [docs/PRD.md](../../docs/PRD.md) sections 8 and 11 and are not re-decided here. This file records (a) conflicts and gaps between the spec, PRD, and constitution, each with the default the plan uses, and (b) the technical decisions the PRD leaves open.
 
-External facts (GitHub quotas, Railway behaviour, the Gemma model's API surface, SDK details) were **not verified against live services** in this pass. They are listed under "Spike items" and must be checked before the affected task starts.
+External facts (GitHub quotas, Postgres row-level security behaviour, the Gemma model's API surface, SDK details) were **not verified against live services** in this pass. They are listed under "Spike items" and must be checked before the affected task starts.
 
 ---
 
@@ -15,43 +15,38 @@ Each item has a default that the plan already follows. If you change a default, 
 1. **Re-indexing versus "not yet ready".** US1 scenario 5 says a repository whose indexing is still running is "reported as not yet ready". FR-017 and the edge case "Re-indexing fails part-way" say the previous complete index stays available.
    **Resolved (recommended default applied; US1 scenario 5 amended to say "no complete index yet")**: a repository with no complete index is not ready (`409 repo_not_ready`). A repository with a complete index keeps answering from it while a re-index runs. Affects [data-model.md](data-model.md) and [rest-api.md](contracts/rest-api.md).
 
-2. **MCP transport versus "same service layer".** FR-27 requires stdio transport, so the MCP process runs on the developer's machine. The constitution (Technology and Operational Constraints) and PRD FR-30 say MCP tools call the same service layer as the REST routes. Read literally, a local stdio process cannot do that without holding database credentials and the Gemma and Voyage keys.
-   **Resolved (constitution 1.1.0, PRD FR-30 amended)**: the stdio adapter calls the REST routes with the user's personal access token. It holds no keys and adds no retrieval logic. The constitution's MCP bullet now permits this pattern, so the plan's Complexity Tracking entry is closed. Affects [mcp-tools.md](contracts/mcp-tools.md).
-
-3. **React files are not indexed.** FR-6 and FR-009 list `.py`, `.js`, `.ts`, `.md`, `.json`, `.yaml`, `.yml`. `.jsx` and `.tsx` are absent, so React component files are never read. This is likely to hurt demos on React repositories.
+2. **React files are not indexed.** FR-6 and FR-009 list `.py`, `.js`, `.ts`, `.md`, `.json`, `.yaml`, `.yml`. `.jsx` and `.tsx` are absent, so React component files are never read. This is likely to hurt demos on React repositories.
    **Default**: follow the PRD. Adding `.jsx` and `.tsx` requires amending the PRD and spec, so it is the owner's call.
 
-4. **Repository status.** The spec's Indexed Repository entity has one status (queued, running, done, failed). A failed re-index must still leave the previous index answerable, so one field cannot carry both meanings.
+3. **Repository status.** The spec's Indexed Repository entity has one status (queued, running, done, failed). A failed re-index must still leave the previous index answerable, so one field cannot carry both meanings.
    **Default**: two fields. `has_complete_index` (readiness for questions) and the latest job's status (display only). Affects [data-model.md](data-model.md).
 
-5. **Visibility check quota.** PRD section 11 specifies the GitHub REST API for the public check. Unauthenticated REST calls share a limit of 60 requests per hour per IP address. All Railway traffic likely shares one egress IP, so every user's submissions draw on one budget.
+4. **Visibility check quota.** PRD section 11 specifies the GitHub REST API for the public check. Unauthenticated REST calls share a limit of 60 requests per hour per IP address. Requests from one egress IP share one budget, so every user's submissions behind that IP draw on it together.
    **Default**: keep the PRD's REST check. Spike S1 measures the real quota. If it blocks the demo, the fallback is a git smart-HTTP reference probe, which needs a PRD amendment.
 
-6. **Size measurements the spec leaves undefined.** "More than 100 MB after download" and "more than 2,000 indexable files" do not say what is measured.
+5. **Size measurements the spec leaves undefined.** "More than 100 MB after download" and "more than 2,000 indexable files" do not say what is measured.
    **Default**: repository size is the on-disk size of the shallow clone, including `.git`, measured after clone. An "indexable file" is one that passes the extension and folder rules, counted before secret scanning and before the 500 KB check.
 
-7. **Session transport.** The PRD does not say how the browser carries the session. The frontend is on a `vercel.app` origin and the API is on a Railway domain, so a cookie set by the API is third-party and often blocked.
+6. **Session transport.** The PRD does not say how the browser carries the session. The frontend and the API run on different origins, so a cookie set by the API is third-party and often blocked.
    **Default**: a signed bearer session token sent in the `Authorization` header, held in memory and `sessionStorage`. If a shared parent domain becomes available, a cookie is an alternative. Affects [rest-api.md](contracts/rest-api.md) authentication.
 
-8. **Deleting a repository while its job runs.** The spec is silent.
+7. **Deleting a repository while its job runs.** The spec is silent.
    **Default**: deletion sets `cancel_requested` on the active job and removes all owner-and-repo rows in one transaction. The worker's publish step re-checks the flag and rolls back. The job ends `failed` with reason `repo_deleted`.
 
-9. **Unauthenticated health route.** The constitution says authentication is required on every call. Railway needs an unauthenticated health probe.
-   **Resolved (owner chose option A)**: `GET /health` is removed. Every data route requires a credential; the three sign-in routes are the only exception, since they create the credential. Railway runs without a path-based health check; T151 verifies that restarts still work. If Railway requires a probe, reopen this conflict, which then needs a constitution amendment.
-
-10. **Branch name.** The spec header names branch `001-repomind-mvp`, but no such git branch exists. The repository is on `main`. This does not block planning; the artifacts live under `specs/001-repomind-mvp/`.
+8. **Branch name.** The spec header names branch `001-repomind-mvp`, but no such git branch exists. The repository is on `main`. This does not block planning; the artifacts live under `specs/001-repomind-mvp/`.
 
 ---
 
 ## Decisions
 
 ### R1. Runtime and project tooling
-- **Decision**: Python 3.12 for backend, worker, and MCP adapter. uv with `pyproject.toml` and `uv.lock`. FastAPI and Uvicorn. Ruff for lint. Node.js 22 LTS with TypeScript 5.x in strict mode for the frontend.
+- **Decision**: Python 3.12 for backend and worker. uv with `pyproject.toml` and `uv.lock`. FastAPI and Uvicorn. Ruff for lint. Node.js 22 LTS with TypeScript 5.x in strict mode for the frontend.
 - **Rationale**: PRD section 11. Python 3.12 is supported by every chosen dependency.
 - **Alternatives**: Python 3.11 (works, older). Poetry or pip with `requirements.txt` (the PRD forbids `requirements.txt`).
 
 ### R2. Database access and migrations
 - **Decision**: SQLAlchemy 2.x Core (SQL expressions, no ORM relationship loading in the access layer), Alembic migrations, the `pgvector` Python package, and psycopg 3.
+- **Migrations**: run as the owner role with `DATABASE_OWNER_URL`. The API and worker use `DATABASE_URL`, which connects as `repomind_app`. Migration 0007 turns RLS off on `users` and `auth_codes`, which have no `owner_id` column. Supabase's event trigger had enabled RLS on them, and with no policy the app role could not insert, so sign-in failed.
 - **Rationale**: Row-level security needs `SET LOCAL` session variables, and vector distance operators and the publish transaction need explicit SQL. Alembic fits the PRD's `db/migrations` location.
 - **Alternatives**: SQLModel (ties models to Pydantic and hides SQL). Raw psycopg with hand-written migrations (more boilerplate).
 
@@ -62,9 +57,9 @@ Each item has a default that the plan already follows. If you change a default, 
   - The app connects as role `repomind_app`, which is neither a superuser nor the table owner. Migrations run as the owner role.
   - Do **not** use `FORCE ROW LEVEL SECURITY`.
   - Worker job claiming uses `claim_next_job()`, a `SECURITY DEFINER` function owned by the owner role. Because the owner bypasses RLS when RLS is not forced, the function can see queued jobs across owners. It returns the job, owner, and repo, and the worker sets `app.owner_id` for the rest of the job. Expired-lease reaping runs inside the same function, so no separate cross-owner reaper exists. This cross-owner read and its writes are a named exception in constitution 2.0.1 Principle I (with `token_by_hash()`); no other cross-owner read or write is permitted.
-- **Rationale**: Railway's default `postgres` user is typically a superuser and bypasses RLS, so the app needs its own role. A forced policy would also block the owner-role claim function, which is why FORCE is off.
+- **Rationale**: The default `postgres` database user is typically a superuser and bypasses RLS, so the app needs its own role. A forced policy would also block the owner-role claim function, which is why FORCE is off.
 - **Alternatives**: Application-level filtering only (the PRD calls RLS a required second layer). A `BYPASSRLS` worker role (broader privilege than the one function needs).
-- **Spike S2** must confirm this on Railway.
+- **Spike S2** confirmed this on a local container (see spike results). Repeat the check on any hosted Postgres before relying on it.
 
 ### R4. Vector search
 - **Decision**: No vector index in the MVP. Retrieval is an exact cosine scan restricted by a btree index on `(owner_id, repo_id)`: `ORDER BY embedding <=> :q LIMIT 8`. Score is `1 - (embedding <=> :q)`.
@@ -190,12 +185,12 @@ Each item has a default that the plan already follows. If you change a default, 
 - **Session verification**: by signature and expiry, with no session table. Expired sessions return `401`, and the frontend asks the user to sign in again.
 - **Rationale**: FR-001 to FR-003, SC-016. A token in a redirect fragment would show in browser history, so it is avoided.
 
-### R18. API tokens (MCP)
+### R18. API access tokens
 - **Decision**: `POST /tokens` creates `rmpat_` followed by 32 random bytes in base64url. The token is shown once. Only its SHA-256 hash is stored. Revocation sets `revoked_at`. The `rmpat_` prefix lets gitleaks catch accidental commits.
 - **Rationale**: FR-043 and PRD section 9. A fast hash is acceptable because the token is 256 bits of randomness, so a slow password hash is not needed.
 
 ### R19. CORS
-- **Decision**: `CORSMiddleware` with `allow_origins=[FRONTEND_ORIGIN]` and `allow_origin_regex` for `https://<project>-*.vercel.app`, where `<project>` comes from config. The regex is anchored. `allow_credentials=False`, because auth is a bearer header. Every route still requires authentication.
+- **Decision**: `CORSMiddleware` with `allow_origins=[FRONTEND_ORIGIN]`. `allow_credentials=False`, because auth is a bearer header. Every route still requires authentication.
 - **Rationale**: FR-040, constitution technology constraints, SC-023.
 
 ### R20. Rate limiting
@@ -210,29 +205,13 @@ Each item has a default that the plan already follows. If you change a default, 
 - **Decision**: Vite, React, TypeScript (strict), Tailwind CSS. `openapi-typescript` generates `src/api/schema.gen.ts` from `/openapi.json`. `src/api/client.ts` is the only module that calls `fetch`, and it reads the base URL from `VITE_API_BASE_URL`. The footer shows the configured backend URL. The retention notice appears on every page. Answers render as plain text, not HTML.
 - **Rationale**: FR-36, FR-37, FR-38, FR-35. Plain-text rendering removes an injection path from repository text.
 
-### R23. MCP adapter
-- **Decision**: The `mcp` SDK's FastMCP interface with stdio transport.
-  - `ask_repo(question, repo_id)` calls `POST /ask`.
-  - `analyze_impact(file_path, repo_id)` calls `POST /impact`.
-  - Both send `Authorization: Bearer <REPOMIND_API_TOKEN>` and use `REPOMIND_API_BASE_URL`.
-  - Output is plain text with citations as `path:start-end` and the file-level note for impact.
-- `.mcp.json` names only environment variables. The adapter needs no Voyage or Gemma keys.
-- **Rationale**: FR-27 to FR-31, and the Complexity Tracking entry in the plan. Spike S5 checks variable expansion in `.mcp.json`.
-
-### R24. Limits and configuration
+### R23. Limits and configuration
 - **Decision**: PRD section 8.1 values, held in one config module. Retrieval thresholds `RETRIEVAL_MIN_SCORE` and `RETRIEVAL_HIGH_SCORE` come from environment variables. Production refuses to start if either is missing or if `MIN > HIGH`. Tests inject fixed values.
 - **Rationale**: The spec leaves thresholds to the evaluation set (Assumptions), so the plan must not hard-code them.
 
-### R25. Testing strategy
+### R24. Testing strategy
 - **Decision**: pytest. Fakes for Voyage, Gemma, and GitHub sit behind `typing.Protocol` interfaces that are injected at app construction. API tests use `httpx.ASGITransport`. Isolation, RLS, deletion, publish, and public-only tests run against a real Postgres with pgvector, provided as a Docker service in CI and in `docker compose` locally. No test makes a network call.
 - **Rationale**: Constitution requires mocked model and GitHub clients. RLS and publish atomicity cannot be tested without a real database.
-
-### R26. Deployment configuration
-- **Decision**: One backend Dockerfile in `backend/`, used by two Railway services:
-  - `api`: `uvicorn app.main:app`
-  - `worker`: `python -m app.jobs.worker`
-  - Migrations run as a release step with `DATABASE_OWNER_URL`. The running services use `DATABASE_URL` for `repomind_app`.
-- **Rationale**: Constitution VI requires a worker process, and separating the two URLs enforces R3.
 
 ---
 
@@ -240,19 +219,18 @@ Each item has a default that the plan already follows. If you change a default, 
 
 | ID | Question | Why it matters | Blocks |
 |----|----------|----------------|--------|
-| S1 | From a Railway instance, how often does unauthenticated `GET /repos/{o}/{r}` hit the 60/hour limit? Do a private and a missing repo return identical 404 bodies? | Decides R7 and whether the PRD's REST check can carry the demo | Visibility-check task |
-| S2 | On Railway Postgres, does a non-superuser `repomind_app` see RLS applied? Is pgvector available? | R3 correctness | Migration task |
+| S1 | From a second network location, how often does unauthenticated `GET /repos/{o}/{r}` hit the 60/hour limit? Do a private and a missing repo return identical 404 bodies? | Decides R7 and whether the PRD's REST check can carry the demo | Visibility-check task |
+| S2 | On a hosted Postgres, does a non-superuser `repomind_app` see RLS applied? Is pgvector available? | R3 correctness | Migration task |
 | S3 | Does `gemma-4-26b-a4b-it` on Google AI Studio accept a system instruction? Is its JSON output reliable enough for R15 step 4? | Prompt placement and parse-retry rate | Answer task |
 | S4 | False-positive rate of detect-secrets default plugins on benchmark repositories | Over-exclusion of files | Secret-scan task |
-| S5 | Does Claude Code expand `${REPOMIND_API_TOKEN}` in `.mcp.json` `env`? | Token passing without secrets in config | MCP task |
 | S6 | `voyage-code-3` default output dimension and per-request batch limits | Batch size and cost logging | Embedding task |
 
 ---
 
 ## Spike results (recorded during implementation)
 
-- **S1 (partial, from a developer machine, not Railway)**: unauthenticated `GET https://api.github.com/repos/{owner}/{name}` reports `x-ratelimit-limit: 60`, so the 60/hour quota is confirmed. A missing repository returns `404` with body `{"message":"Not Found", ...,"status":"404"}`. A **private** repository could not be tested from here, so identical bodies are unverified. Still needed: rerun from Railway with one known private repository (T016, gates T084).
-- **S2 (local only)**: on a local pgvector 16 container, role `repomind_app` (NOSUPERUSER, NOBYPASSRLS) sees only its own rows when `app.owner_id` is set, sees zero rows when it is unset, and the `SECURITY DEFINER` claim function owned by the table owner bypasses RLS as expected (FORCE is off). Pgvector is available. Still needed: the same check on Railway Postgres (T017, gates T151). T029 was applied against the local database only.
+- **S1 (partial, from a developer machine)**: unauthenticated `GET https://api.github.com/repos/{owner}/{name}` reports `x-ratelimit-limit: 60`, so the 60/hour quota is confirmed. A missing repository returns `404` with body `{"message":"Not Found", ...,"status":"404"}`. A **private** repository could not be tested from here, so identical bodies are unverified. Still needed: rerun from a second network location with one known private repository (T016, gates T084).
+- **S2 (local only)**: on a local pgvector 16 container, role `repomind_app` (NOSUPERUSER, NOBYPASSRLS) sees only its own rows when `app.owner_id` is set, sees zero rows when it is unset, and the `SECURITY DEFINER` claim function owned by the table owner bypasses RLS as expected (FORCE is off). Pgvector is available. Still needed: the same check on a hosted Postgres (T017). T029 was applied against the local database only.
 - **S3 (passed, developer machine)**: `gemma-4-26b-a4b-it` accepts a system instruction (`GenerateContentConfig.system_instruction`). 5 of 5 tiny JSON replies parsed. The API returns intermittent 503 "high demand" errors; the spike retries them. Tokens and billing were not measured.
 - **S6 (passed, developer machine)**: `voyage-code-3` returns 1024-dimension vectors for documents and queries. A batch of 64 texts succeeded.
-- **S4, S5**: not run. S4 needs the benchmark repositories. S5 needs a Claude Code session with the repomind server connected.
+- **S4**: not run. It needs the benchmark repositories.

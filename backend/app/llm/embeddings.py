@@ -1,7 +1,7 @@
 """Embedding client interface (T040, interface part only).
 
-The Voyage implementation waits for spike S6 (T021), which confirms batch limits and dimensions.
-Until S6 runs, only this Protocol exists, so fakes and services can be written against it.
+Implementations: openrouter_embeddings.py (the configured provider), with gemini_embeddings.py and
+local_embeddings.py selectable by EMBEDDING_PROVIDER. Fakes and services are written against this Protocol.
 """
 
 from typing import Protocol

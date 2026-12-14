@@ -6,7 +6,7 @@
 
 ## Content Quality
 
-- [x] No implementation details (languages, frameworks, APIs). Stack, hosting, AI models, and storage are excluded and deferred to the plan (see Assumptions). The generation model is referred to as "pinned in the README", not by name. `ask_repo` and `analyze_impact` are user-facing tool names.
+- [x] No implementation details (languages, frameworks, APIs). Stack, AI models, and storage are excluded and deferred to the plan (see Assumptions). The generation model is referred to as "pinned in the README", not by name.
 - [x] Focused on user value and business needs. Every user story states why it has its priority.
 - [x] Written for non-technical stakeholders. Partially: repository, import, and access-token terms are domain-level. Passed on the reading that the audience is the product owner and build team.
 - [x] All mandatory sections completed (User Scenarios & Testing, Requirements, Success Criteria), plus Assumptions.
@@ -15,9 +15,9 @@
 
 - [x] No [NEEDS CLARIFICATION] markers remain (0 used). Ambiguities are resolved as documented defaults in Assumptions.
 - [x] Requirements are testable and unambiguous. Relevance threshold values are deliberately unfixed (tuned on the evaluation set); SC-020 tests the rule, not the value.
-- [x] Success criteria are measurable (SC-001 to SC-028 include times, percentages, counts, or pass/fail results).
+- [x] Success criteria are measurable (SC-001 to SC-028, except the retired SC-011, include times, percentages, counts, or pass/fail results).
 - [x] Success criteria are technology-agnostic. Criteria describe outcomes, not implementation.
-- [x] All acceptance scenarios are defined (User Stories 1 to 8).
+- [x] All acceptance scenarios are defined (User Stories 1 to 6 and 8).
 - [x] Edge cases are identified (13 edge cases).
 - [x] Scope is clearly bounded (out-of-scope list in Assumptions; P2 stories identified as cut-first).
 - [x] Dependencies and assumptions identified.
@@ -25,7 +25,7 @@
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria. See the mapping below.
-- [x] User scenarios cover primary flows (public indexing, refusal of private and missing repositories, isolation, secret exclusion, deletion, impact analysis, agent tools, web interface).
+- [x] User scenarios cover primary flows (public indexing, refusal of private and missing repositories, isolation, secret exclusion, deletion, impact analysis, web interface).
 - [x] Feature meets measurable outcomes defined in Success Criteria.
 - [x] No implementation details leak into the specification (same check as Content Quality).
 
@@ -71,7 +71,6 @@
 | FR-039 | SC-022 |
 | FR-040 | SC-023 |
 | FR-041 | US8 scenarios 1 to 4 |
-| FR-042 | US7, SC-011 |
 | FR-043 | SC-024 |
 | FR-044, FR-045 | SC-025 |
 | FR-046 | SC-026 |

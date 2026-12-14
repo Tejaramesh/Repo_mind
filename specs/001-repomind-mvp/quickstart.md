@@ -1,8 +1,8 @@
-# Quickstart: RepoMind MVP Validation Guide
+# Quickstart: Run RepoMind Locally
 
-**Feature**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Contracts**: [rest-api.md](contracts/rest-api.md), [mcp-tools.md](contracts/mcp-tools.md)
+**Feature**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md) · **Contract**: [rest-api.md](contracts/rest-api.md)
 
-This guide proves the feature works end to end. It is a run-and-check guide, not an implementation guide. Implementation tasks belong in `tasks.md`.
+This guide runs RepoMind on a developer machine and checks the main behaviour by hand. It is a run-and-check guide, not an implementation guide. Implementation tasks belong in `tasks.md`.
 
 ---
 
@@ -10,66 +10,65 @@ This guide proves the feature works end to end. It is a run-and-check guide, not
 
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
 - Node.js 22 LTS
-- Docker (for local Postgres with pgvector and for CI parity)
-- A GitHub App registered for sign-in only, with **no repository permissions** and a callback URL pointing at the backend (PRD section 9, developer setup)
-- Google AI Studio and Voyage API keys, needed only for live runs. Automated tests do not use them.
+- A Supabase project (Postgres 16 with pgvector), plus a separate test database (see README)
+- A GitHub App registered for sign-in only, with **no repository permissions**. Its callback URL is `http://localhost:8000/auth/github/callback` for local runs (PRD section 9).
+- A Google AI Studio API key (`GOOGLE_API_KEY`), needed only for live runs. Automated tests do not use it.
 
 ## 2. Environment variables (names only)
 
-Set these in a local `.env` that is git-ignored, or in the shell. Never commit values.
+Set these in a local `.env` at the repository root that is git-ignored. Backend commands read it only with `uv run --env-file ../.env` (from `backend/`). Exporting them in the shell also works. Never commit values. The full list, with groups, is in the README.
 
 | Name | Used by |
 |------|---------|
 | `DATABASE_URL` | API and worker, role `repomind_app` |
 | `DATABASE_OWNER_URL` | Migrations only |
-| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | Sign-in |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_OAUTH_REDIRECT_URL` | Sign-in |
 | `SESSION_SIGNING_KEY` | Session tokens |
 | `LOG_HASH_KEY` | Owner hashing in logs |
-| `GOOGLE_AI_STUDIO_API_KEY` | Generation (live only) |
-| `VOYAGE_API_KEY` | Embeddings (live only) |
+| `GOOGLE_API_KEY` | Generation, and embeddings with the default provider (live only) |
+| `EMBEDDING_PROVIDER`, `OPENROUTER_API_KEY` | Embedding provider (`gemini` by default; `openrouter` needs its key) |
 | `RETRIEVAL_MIN_SCORE`, `RETRIEVAL_HIGH_SCORE` | Confidence thresholds; set from evaluation |
-| `FRONTEND_ORIGIN`, `FRONTEND_PREVIEW_PROJECT` | CORS |
-| `VITE_API_BASE_URL` | Frontend build |
-| `REPOMIND_API_BASE_URL`, `REPOMIND_API_TOKEN` | MCP adapter |
+| `FRONTEND_ORIGIN` | CORS (defaults to `http://localhost:5173`) |
+| `VITE_API_BASE_URL` | Frontend dev server (`http://localhost:8000`) |
 
 ## 3. Local setup
 
-1. Start Postgres with pgvector (`docker compose up -d db`, service defined in the repository root compose file).
+1. Confirm `DATABASE_URL` and `DATABASE_OWNER_URL` point at your Supabase project. Migration 0001 enables pgvector.
 2. Install backend dependencies: `uv sync --project backend`.
-3. Run migrations as the owner role: `uv run --project backend alembic upgrade head`.
+3. Run migrations as the owner role: `cd backend && uv run --env-file ../.env alembic upgrade head`. Migration 0007 turns row-level security off on `users` and `auth_codes`, which have no owner column.
 4. Confirm the app role is not privileged. Connect as `repomind_app` and run `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;`. Both must be `false` (spike S2).
 5. Install frontend dependencies: `npm ci --prefix frontend`.
 
 ## 4. Automated checks (no network, no paid calls)
 
-Run these before any live check. All must pass.
+Run these before any manual check. All must pass.
 
 | Command | Proves |
 |---------|--------|
-| `uv run --project backend ruff check backend` | Lint (constitution, Workflow) |
-| `uv run --project backend pytest backend/tests/unit` | Chunking, import resolution, secret and credential rules, limits, threshold rules, citation validation |
-| `uv run --project backend pytest backend/tests/public_only` | Private and missing URLs both return `repo_not_public` with identical bodies; no clone call made (SC-006) |
-| `uv run --project backend pytest backend/tests/isolation` | Owner isolation over every read function in `db/access.py`; RLS blocks cross-owner rows; deletion leaves no results (SC-005, SC-007, SC-027) |
-| `uv run --project backend pytest backend/tests/api` | REST contract, auth on every route, CORS, fallback text, confidence, 5-repo limit, 20/min rate limit (SC-012, SC-015, SC-023) |
-| `npm run --prefix frontend typecheck` | Strict TypeScript build (FR-38) |
-| `uv run --project backend python -m app.api.export_openapi \| npm run --prefix frontend gen:check` | Generated types match the OpenAPI schema (CI check) |
-| `gitleaks detect --no-git --source .` | No secret-looking strings in the repository |
+| `cd backend && uv run ruff check app tests` | Lint (constitution, Workflow) |
+| `cd backend && uv run pytest tests/unit` | Chunking, import resolution, secret and credential rules, limits, threshold rules, citation validation |
+| `cd backend && uv run pytest tests/public_only` | Private and missing URLs both return `repo_not_public` with identical bodies; no clone call made (SC-006) |
+| `cd backend && uv run pytest tests/isolation` | Owner isolation over every read function in `db/access.py`; RLS blocks cross-owner rows; deletion leaves no results (SC-005, SC-007, SC-027) |
+| `cd backend && uv run pytest tests/api` | REST contract, auth on every route, CORS, fallback text, confidence, 5-repo limit, 20/min rate limit (SC-012, SC-015, SC-023) |
+| `npm run --prefix frontend typecheck` | Strict TypeScript build (FR-038) |
+| `cd backend && uv run python -m app.api.export_openapi > openapi.json && cd .. && npm run --prefix frontend gen:check` | Generated types match the OpenAPI schema (CI check) |
+| `gitleaks detect --no-git --source .` | No secret-looking strings in the repository (optional; needs the gitleaks CLI installed) |
 
-Isolation and deletion tests need the Postgres service from step 3. Other tests use fakes for Voyage, Gemma, and GitHub.
+The whole backend suite needs the Postgres database from step 1 and the `TEST_OWNER_URL`, `TEST_DATABASE_URL`, and `TEST_APP_PASSWORD` variables. It refuses to start without them. See the README for the password caution. Tests use fakes for the model and GitHub clients.
 
 ## 5. Run the services locally
 
-Two processes plus the frontend:
+Two processes plus the frontend, each in its own terminal:
 
-1. API: `uv run --project backend uvicorn app.main:app --reload --port 8000`
-2. Worker: `uv run --project backend python -m app.jobs.worker`
+1. API: `cd backend && uv run --env-file ../.env uvicorn app.main:app --reload --port 8000`
+2. Worker: `cd backend && uv run --env-file ../.env python -m app.jobs.worker`
 3. Frontend: `VITE_API_BASE_URL=http://localhost:8000 npm run --prefix frontend dev`
 
-Live indexing needs real GitHub, Voyage, and Gemma access. Without them, use the fakes in `backend/tests/fakes` through the API test harness.
+Live indexing needs real GitHub and model access. The fakes in `backend/tests/fakes` are used only by the automated tests, so a manual run without credentials cannot index or answer.
 
 ## 6. Scenario walk-through
 
-Each step names the spec item it checks. Use a session token from the web sign-in, or a PAT from `POST /tokens`, as `$TOKEN`.
+Each step names the spec item it checks. Use a session token from the web sign-in, or an API access token from `POST /tokens`, as `$TOKEN`.
 
 **A. Refusal before anything is stored**
 1. `POST /ingest` with a private repository URL and `authorization_confirmed: true`. Expect `404 repo_not_public` (US2-1).
@@ -115,31 +114,21 @@ Each step names the spec item it checks. Use a session token from the web sign-i
 3. Impact on a `.md` file. Expect `dependency_info: "not_available"` and no dependents (US6-4).
 4. Every impact response has `analysis_scope: "file_level"` and the scope note (US6-3).
 
-**J. Agent tools**
-1. Create a PAT with `POST /tokens`. Note that the token value appears once and `GET /tokens` never shows it (FR-043, SC-024).
-2. Configure the MCP adapter with `REPOMIND_API_TOKEN` and call `ask_repo` and `analyze_impact` on an indexed public repository. Results match the web app for the same inputs (US7-1, SC-011).
-3. Revoke the token and call again. The call is refused (US7-2).
+**J. API access tokens**
+1. Create a token with `POST /tokens`. The token value appears once, and `GET /tokens` never shows it (FR-043, SC-024).
+2. Call `POST /ask` with the token as `$TOKEN`. Expect the same answer as the web app for the same question.
+3. Revoke the token with `DELETE /tokens/{token_id}` and call again. Expect `401 unauthenticated`.
 
 **K. Sign-in and session**
 1. Sign in. Inspect the stored data: there is no GitHub user access token (SC-016, FR-003).
-2. Let the session expire, or use an expired token. `GET /me` returns `401` and the UI asks for sign-in again.
+2. Call `POST /auth/logout`, then `GET /me` with the same session token. Expect `401` and the UI asks for sign-in again.
 
-**L. Persistence**
-1. Index a repository, redeploy the API and worker, then ask a question. The answer is unchanged (SC-026).
+**L. Persistence across restarts**
+1. Index a repository, stop the API and the worker, start them again, then ask a question. The answer is unchanged (SC-026).
 
-## 7. Live benchmark checks (on `main` only)
-
-These use CI secrets and real services. They are not part of the per-commit gate.
-
-- **Timing (SC-001)**: index a benchmark repository of about 100 files and one of about 500 files. Record time from submission to `done`. Targets are under 30 seconds and under 2 minutes.
-- **Latency (SC-002)**: time 20 questions on an indexed benchmark repository. The 95th percentile should be under 8 seconds, excluding the first request after inactivity.
-- **Citation evaluation (SC-003)**: run `backend/evals/run_eval.py` on at least 30 questions per benchmark repository. At least 80% must cite a supporting file.
-- **Model pin (SC-028)**: the `gemma-4-26b-a4b-it` test passes on `main`.
-- **Usage (SC-025, FR-045)**: each indexing job records embedding tokens and duration.
-
-## 8. Expected outcomes checklist
+## 7. Expected outcomes checklist
 
 - [ ] Every automated check in section 4 passes.
 - [ ] Scenarios A through L all behave as described.
 - [ ] No response, log line, or stored record contains a planted secret value or repository content outside the owner's own answers.
-- [ ] Live benchmark checks in section 7 are recorded before the MVP is declared shipped (spec Assumptions, Dependencies).
+- [ ] Latency and timing targets (SC-001, SC-002) and the citation evaluation (SC-003) are measured on benchmark repositories before the MVP is declared shipped (spec Assumptions, Dependencies).

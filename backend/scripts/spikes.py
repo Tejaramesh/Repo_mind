@@ -29,26 +29,6 @@ def report(spike: str, status: str, note: str) -> None:
     print(f"{spike} {status}: {note}")
 
 
-def s6_voyage() -> None:
-    key = os.environ.get("VOYAGE_API_KEY")
-    if not key:
-        return report("S6", "SKIP", "VOYAGE_API_KEY not in environment")
-    try:
-        import voyageai
-
-        client = voyageai.Client(api_key=key)
-        result = client.embed(["def add(a, b):\n    return a + b"], model="voyage-code-3")
-        dim = len(result.embeddings[0])
-        batch = client.embed(["x = 1"] * 64, model="voyage-code-3")
-        report(
-            "S6",
-            "PASS" if dim == 1024 else "FAIL",
-            f"dimension {dim}; batch of 64 ok={len(batch.embeddings) == 64}",
-        )
-    except Exception as exc:  # noqa: BLE001 - spike reports the error class only
-        report("S6", "FAIL", f"{type(exc).__name__}")
-
-
 def s3_gemma() -> None:
     key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if not key:
@@ -105,4 +85,3 @@ if __name__ == "__main__":
     load_env()
     s1_github()
     s3_gemma()
-    s6_voyage()

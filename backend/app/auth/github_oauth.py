@@ -1,4 +1,7 @@
-"""GitHub sign-in (T034). Identity only: no scope, and the user token is discarded."""
+"""GitHub sign-in (T034). Identity only: no scope, and the user token is discarded.
+
+The web app returns to the frontend with a single-use login code, which is exchanged for a session.
+"""
 
 import hashlib
 import hmac
@@ -29,23 +32,27 @@ def _state_key() -> bytes:
     return key.encode()
 
 
+def _sign(body: str) -> str:
+    return hmac.new(_state_key(), body.encode(), hashlib.sha256).hexdigest()
+
+
 def _make_state(now: int | None = None) -> str:
+    """State is nonce.expires.signature, signed with the session key."""
     nonce = secrets.token_urlsafe(16)
     expires = int(now if now is not None else time.time()) + STATE_TTL_SECONDS
     body = f"{nonce}.{expires}"
-    sig = hmac.new(_state_key(), body.encode(), hashlib.sha256).hexdigest()
-    return f"{body}.{sig}"
+    return f"{body}.{_sign(body)}"
 
 
-def _state_valid(state: str, now: int | None = None) -> bool:
+def _state_is_valid(state: str, now: int | None = None) -> bool:
+    """True only for a genuine, unexpired state that this server issued."""
     try:
         nonce, expires, sig = state.split(".")
     except ValueError:
         return False
     body = f"{nonce}.{expires}"
-    expected = hmac.new(_state_key(), body.encode(), hashlib.sha256).hexdigest()
     current = int(now if now is not None else time.time())
-    return hmac.compare_digest(expected, sig) and int(expires) > current
+    return hmac.compare_digest(_sign(body), sig) and int(expires) > current
 
 
 def login_redirect_url() -> str:
@@ -60,8 +67,8 @@ def login_redirect_url() -> str:
 
 
 def handle_callback(code: str, state: str, http: httpx.Client | None = None) -> str:
-    """Verify state, exchange the code, record the user, and return the frontend redirect URL."""
-    if not code or not state or not _state_valid(state):
+    """Verify state, exchange the code, record the user, and return the frontend URL with a login code."""
+    if not (code and state and _state_is_valid(state)):
         raise SignInFailed("signin_failed")
     settings = get_settings()
     client = http or httpx.Client(timeout=10.0)

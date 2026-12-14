@@ -19,7 +19,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, insert, select, text, update
+from sqlalchemy import delete, insert, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection, RowMapping
 
@@ -387,6 +387,25 @@ def set_job_stage(owner_id: str, repo_id: uuid.UUID, job_id: uuid.UUID, stage: s
             .where(*scope(m.index_jobs, owner_id, repo_id), m.index_jobs.c.id == job_id)
             .values(stage=stage)
         )
+
+
+def assert_job_active(owner_id: str, repo_id: uuid.UUID, job_id: uuid.UUID) -> None:
+    """Raise RepoGone when the repository or the job was deleted or cancelled.
+
+    Called between embedding batches, so a deletion stops a running job early instead of letting it
+    embed every remaining chunk first.
+    """
+    with owner_transaction(owner_id) as c:
+        repo_row = c.execute(
+            select(m.repositories.c.id).where(*scope(m.repositories, owner_id, repo_id))
+        ).first()
+        job_row = c.execute(
+            select(m.index_jobs.c.cancel_requested).where(
+                *scope(m.index_jobs, owner_id, repo_id), m.index_jobs.c.id == job_id
+            )
+        ).first()
+    if repo_row is None or job_row is None or job_row[0]:
+        raise RepoGone("repo_deleted")
 
 
 def set_job_progress(
@@ -806,6 +825,32 @@ def file_chunks(
     return _run(owner_id, conn, fn)
 
 
+def file_chunk_rows(
+    owner_id: str,
+    repo_id: uuid.UUID,
+    file_path: str,
+    limit: int = 6,
+    conn: Connection | None = None,
+) -> list[dict[str, Any]]:
+    """The first chunks of one indexed file, with line ranges, for the read-file tool."""
+
+    def fn(c: Connection) -> list[dict[str, Any]]:
+        stmt = (
+            select(
+                m.chunks.c.file_path,
+                m.chunks.c.start_line,
+                m.chunks.c.end_line,
+                m.chunks.c.content,
+            )
+            .where(*scope(m.chunks, owner_id, repo_id), m.chunks.c.file_path == file_path)
+            .order_by(m.chunks.c.start_line)
+            .limit(limit)
+        )
+        return _rows(c.execute(stmt))
+
+    return _run(owner_id, conn, fn)
+
+
 def reverse_links(
     owner_id: str, repo_id: uuid.UUID, conn: Connection | None = None
 ) -> list[tuple[str, str]]:
@@ -816,5 +861,62 @@ def reverse_links(
             *scope(m.dependency_links, owner_id, repo_id)
         )
         return [(row[0], row[1]) for row in c.execute(stmt).all()]
+
+    return _run(owner_id, conn, fn)
+
+
+def indexed_paths(
+    owner_id: str, repo_id: uuid.UUID, limit: int = 300, conn: Connection | None = None
+) -> list[str]:
+    """Distinct indexed file paths for one repository, sorted. Used by the overview tool."""
+
+    def fn(c: Connection) -> list[str]:
+        stmt = (
+            select(m.chunks.c.file_path)
+            .where(*scope(m.chunks, owner_id, repo_id))
+            .distinct()
+            .order_by(m.chunks.c.file_path)
+            .limit(limit)
+        )
+        return [row[0] for row in c.execute(stmt).all()]
+
+    return _run(owner_id, conn, fn)
+
+
+def keyword_chunks(
+    owner_id: str,
+    repo_id: uuid.UUID,
+    terms: list[str],
+    k: int = 8,
+    conn: Connection | None = None,
+) -> list[dict[str, Any]]:
+    """Live chunks whose content or file path contains any term (case-insensitive). Ranked by term hits.
+
+    Returns rows with file_path, start_line, end_line, content, and hits (number of distinct terms).
+    """
+    if not terms:
+        return []
+
+    def fn(c: Connection) -> list[dict[str, Any]]:
+        conditions = []
+        for term in terms:
+            conditions.append(m.chunks.c.content.icontains(term, autoescape=True))
+            conditions.append(m.chunks.c.file_path.icontains(term, autoescape=True))
+        stmt = (
+            select(
+                m.chunks.c.file_path,
+                m.chunks.c.start_line,
+                m.chunks.c.end_line,
+                m.chunks.c.content,
+            )
+            .where(*scope(m.chunks, owner_id, repo_id), or_(*conditions))
+            .limit(500)
+        )
+        rows = _rows(c.execute(stmt))
+        for row in rows:
+            haystack = (row["file_path"] + "\n" + row["content"]).lower()
+            row["hits"] = sum(1 for t in terms if t.lower() in haystack)
+        rows.sort(key=lambda r: (-r["hits"], r["file_path"], r["start_line"]))
+        return rows[:k]
 
     return _run(owner_id, conn, fn)
