@@ -151,6 +151,8 @@ export function CommandConsole({ repoId, ready }: Props) {
 
   function onSubmit() {
     const raw = input;
+    // Blank input is not a command: nothing is posted to the thread and no error is shown.
+    if (raw.trim() === "") return;
     setInput("");
     void run(raw);
   }

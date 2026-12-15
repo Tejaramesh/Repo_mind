@@ -92,7 +92,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer
           >
             {value.length}/{MAX_QUESTION_CHARS}
           </span>
-          <button type="submit" disabled={disabled || busy} className="btn-primary px-3.5 py-1.5">
+          <button type="submit" disabled={disabled || busy || value.trim() === ""} className="btn-primary px-3.5 py-1.5">
             Run
             <svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5 fill-current">
               <path d="M3.1 3.2a.75.75 0 0 1 .8-.1l12.5 6a.75.75 0 0 1 0 1.36l-12.5 6A.75.75 0 0 1 2.9 15.7L5.4 10 2.9 4.3a.75.75 0 0 1 .2-1.1Z" />

@@ -93,7 +93,7 @@ export function App() {
 
   return (
     <div className="min-h-screen">
-      <AppHeader onSignOut={signOut} />
+      <AppHeader onSignOut={signOut} width="fluid" />
       <div className="mx-auto max-w-5xl space-y-10 px-6 py-10">
 
         <section className="space-y-3 pt-4">
