@@ -108,10 +108,11 @@ describe("CommandConsole", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("rejects an empty submit", async () => {
+    it("ignores a blank submit: no message, no error, no request", async () => {
       render(<CommandConsole repoId={REPO} ready />);
       send("   ");
-      expect((await screen.findByRole("alert")).textContent).toContain("Type a command");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByText("(empty)")).toBeNull();
       expect(fetchMock).not.toHaveBeenCalled();
     });
 

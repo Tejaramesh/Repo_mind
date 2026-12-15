@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import type { ConversationDetail, ConversationSummary } from "../api/types";
@@ -82,7 +82,6 @@ describe("ConversationHistory", () => {
     });
 
     it("deleting a conversation after confirming removes it and tells the parent", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
       fetchMock
         .mockResolvedValueOnce(jsonResponse(SUMMARIES))
         .mockResolvedValueOnce(new Response(null, { status: 204 }));
@@ -90,6 +89,9 @@ describe("ConversationHistory", () => {
       render(<ConversationHistory repoId={REPO} activeId={null} onOpen={vi.fn()} onDeleted={onDeleted} />);
 
       fireEvent.click(await screen.findByRole("button", { name: "Delete conversation: What does greet do?" }));
+      const dialog = screen.getByRole("dialog", { name: "Confirm deletion" });
+      expect(dialog.textContent).toContain("What does greet do?");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Confirm delete" }));
 
       await waitFor(() => expect(onDeleted).toHaveBeenCalledWith("c1"));
       expect(screen.queryByText("What does greet do?")).toBeNull();
@@ -108,13 +110,15 @@ describe("ConversationHistory", () => {
     });
 
     it("does not delete when the user cancels the confirmation", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(false);
       fetchMock.mockResolvedValue(jsonResponse(SUMMARIES));
       const onDeleted = vi.fn();
       render(<ConversationHistory repoId={REPO} activeId={null} onOpen={vi.fn()} onDeleted={onDeleted} />);
 
       fireEvent.click(await screen.findByRole("button", { name: "Delete conversation: What does greet do?" }));
+      const dialog = screen.getByRole("dialog", { name: "Confirm deletion" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
+      expect(screen.queryByRole("dialog", { name: "Confirm deletion" })).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(onDeleted).not.toHaveBeenCalled();
       expect(screen.getByText("What does greet do?")).toBeTruthy();

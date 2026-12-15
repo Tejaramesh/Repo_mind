@@ -18,6 +18,8 @@ export function ConversationHistory({ repoId, activeId, onOpen, onDeleted }: Pro
   const [items, setItems] = useState<ConversationSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // The conversation the user is being asked to confirm deleting, if any.
+  const [asking, setAsking] = useState<ConversationSummary | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +48,7 @@ export function ConversationHistory({ repoId, activeId, onOpen, onDeleted }: Pro
   }
 
   async function remove(item: ConversationSummary) {
-    if (!window.confirm(`Delete "${item.title}" and all of its saved answers?`)) return;
+    setAsking(null);
     setPending(true);
     setError(null);
     try {
@@ -67,6 +69,22 @@ export function ConversationHistory({ repoId, activeId, onOpen, onDeleted }: Pro
         <p role="alert" className="alert-error mb-2">
           {error}
         </p>
+      ) : null}
+      {asking ? (
+        <div role="dialog" aria-label="Confirm deletion" className="panel mb-2 space-y-3 p-4 text-sm text-ink-2">
+          <p>
+            Delete &ldquo;{asking.title}&rdquo; and all of its saved answers? This removes the saved
+            conversation only. The repository is not changed.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void remove(asking)} disabled={pending} className="btn-danger">
+              Confirm delete
+            </button>
+            <button type="button" onClick={() => setAsking(null)} className="btn-ghost px-3 py-1.5 text-xs">
+              Cancel
+            </button>
+          </div>
+        </div>
       ) : null}
       {items === null ? (
         <p className="text-sm text-ink-3">Loading…</p>
@@ -95,7 +113,7 @@ export function ConversationHistory({ repoId, activeId, onOpen, onDeleted }: Pro
                 <button
                   type="button"
                   aria-label={`Delete conversation: ${item.title}`}
-                  onClick={() => void remove(item)}
+                  onClick={() => setAsking(item)}
                   disabled={pending}
                   className="btn-ghost px-2.5 py-1.5 text-xs"
                 >
