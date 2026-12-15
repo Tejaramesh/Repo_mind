@@ -171,6 +171,42 @@ staging_dependency_links = Table(
     Index("ix_staging_dep_links_job", "job_id"),
 )
 
+conversations = Table(
+    "conversations",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")),
+    Column("owner_id", Text, nullable=False),
+    Column(
+        "repo_id",
+        UUID(as_uuid=True),
+        ForeignKey("repositories.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("title", Text, nullable=False),
+    _ts("created_at", server_default=func.now(), nullable=False),
+    _ts("updated_at", server_default=func.now(), nullable=False),
+    Index("ix_conversations_owner_repo", "owner_id", "repo_id", "updated_at"),
+)
+
+conversation_turns = Table(
+    "conversation_turns",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")),
+    Column("owner_id", Text, nullable=False),
+    Column(
+        "conversation_id",
+        UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("question", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("citations", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("confidence", Text, nullable=True),
+    _ts("created_at", server_default=func.now(), nullable=False),
+    Index("ix_conversation_turns_owner_conv", "owner_id", "conversation_id", "created_at"),
+)
+
 api_tokens = Table(
     "api_tokens",
     metadata,

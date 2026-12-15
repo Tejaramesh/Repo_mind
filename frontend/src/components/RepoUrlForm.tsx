@@ -38,7 +38,7 @@ export function RepoUrlForm({ onQueued }: Props) {
   return (
     <form onSubmit={onSubmit} className="space-y-5" aria-label="Index a repository">
       <label className="block space-y-2">
-        <span className="block text-sm font-medium text-slate-200">Public GitHub repository URL</span>
+        <span className="block text-sm font-medium text-ink-2">Public GitHub repository URL</span>
         <input
           type="url"
           required
@@ -48,12 +48,12 @@ export function RepoUrlForm({ onQueued }: Props) {
           className="input font-mono"
         />
       </label>
-      <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 text-sm text-slate-400">
+      <label className="flex items-start gap-3 rounded-xl border border-line bg-subtle p-3.5 text-sm text-ink-3">
         <input
           type="checkbox"
           checked={confirmed}
           onChange={(e) => setConfirmed(e.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-indigo-500"
+          className="mt-0.5 h-4 w-4 accent-accent"
         />
         <span>
           I confirm I am authorized to index this repository. Indexed data is kept until I delete

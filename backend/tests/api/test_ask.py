@@ -53,9 +53,9 @@ async def test_unrelated_question_returns_exact_fallback(
         headers=session_for(owner_a),
     )
     assert ask.status_code == 200
-    assert ask.json() == {
-        "answer": "I don't have enough information in this repo.",
-        "citations": [],
-        "confidence": None,
-    }
+    body = ask.json()
+    assert body["answer"] == "I don't have enough information in this repo."
+    assert body["citations"] == []
+    assert body["confidence"] is None
+    assert body["conversation_id"]  # the fallback is saved as a turn too (spec 003)
     assert providers.generation.call_count == 0

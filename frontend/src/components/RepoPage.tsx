@@ -32,9 +32,9 @@ function GuideSection({
 }) {
   return (
     <section className="panel space-y-2.5 p-4">
-      <h3 className="font-mono text-sm text-indigo-300">{title}</h3>
-      <div className="space-y-2 text-sm leading-relaxed text-slate-300">{children}</div>
-      <p className="font-mono text-xs text-slate-500">Example: {example}</p>
+      <h3 className="font-mono text-sm text-accent-text">{title}</h3>
+      <div className="space-y-2 text-sm leading-relaxed text-ink-2">{children}</div>
+      <p className="font-mono text-xs text-ink-3">Example: {example}</p>
     </section>
   );
 }
@@ -44,21 +44,21 @@ function ImpactSupport() {
   return (
     <div className="space-y-3 text-sm">
       <div>
-        <p className="font-medium text-emerald-300">Tracked by imports (exact)</p>
-        <p className="text-slate-400">
+        <p className="font-medium text-success">Tracked by imports (exact)</p>
+        <p className="text-ink-3">
           .py, .js, .ts, .java, .html, .htm, .css. Dependents come from import or link statements.
         </p>
       </div>
       <div>
-        <p className="font-medium text-amber-300">Tracked by name (approximate)</p>
-        <p className="text-slate-400">
+        <p className="font-medium text-warning">Tracked by name (approximate)</p>
+        <p className="text-ink-3">
           Other text files, such as .md, .json, .yml, .yaml, .xml, .properties, .jsx, .tsx, .toml, .gradle,
           and Dockerfile. A file counts as a dependent when its text contains this file&apos;s exact name.
         </p>
       </div>
       <div>
-        <p className="font-medium text-rose-300">Not available</p>
-        <p className="text-slate-400">
+        <p className="font-medium text-danger">Not available</p>
+        <p className="text-ink-3">
           Images, media, documents, archives, compiled files, fonts, lockfiles, files over 500 KB, and files
           the secret scanner flagged. These are not indexed, so impact returns &quot;not in the index.&quot;
         </p>
@@ -79,7 +79,7 @@ function CommandGuide() {
           an answer from only those parts.
         </p>
         <p>
-          <span className="text-slate-100">Output:</span> the answer with a high or low confidence badge,
+          <span className="text-ink">Output:</span> the answer with a high or low confidence badge,
           then a Sources list with each file and its line numbers.
         </p>
         <p>
@@ -94,7 +94,7 @@ function CommandGuide() {
           Dependents include files that import it directly and files that import those files.
         </p>
         <p>
-          <span className="text-slate-100">Output:</span> a scope note, the dependent files, and a short
+          <span className="text-ink">Output:</span> a scope note, the dependent files, and a short
           explanation. If nothing imports the file, the reply says no files depend on
           it.
         </p>
@@ -105,7 +105,7 @@ function CommandGuide() {
         </p>
       </GuideSection>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         Questions are limited to 1,000 characters. Answers come only from this repository. Type /help in the
         console for the command list.
       </p>
@@ -137,9 +137,9 @@ export function RepoPage({ repoId }: Props) {
   }, [repoId]);
 
   return (
-    <div className="grid min-h-screen grid-cols-1 md:grid-cols-[380px_1fr]">
-      <aside className="space-y-6 border-b border-white/10 bg-slate-950/40 p-6 backdrop-blur-xl md:sticky md:top-0 md:h-screen md:overflow-y-auto md:border-b-0 md:border-r">
-        <a href="#/" className="inline-flex items-center gap-1.5 text-sm text-slate-400 transition hover:text-white">
+    <div className="grid flex-1 grid-cols-1 md:grid-cols-[380px_1fr]">
+      <aside className="space-y-6 border-b border-line bg-subtle p-6  md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:overflow-y-auto md:border-b-0 md:border-r">
+        <a href="#/" className="inline-flex items-center gap-1.5 text-sm text-ink-3 transition hover:text-ink">
           <span aria-hidden="true">←</span> All repositories
         </a>
 
@@ -148,7 +148,7 @@ export function RepoPage({ repoId }: Props) {
             {error}
           </p>
         ) : repo === undefined ? (
-          <p className="text-sm text-slate-400">Loading repository…</p>
+          <p className="text-sm text-ink-3">Loading repository…</p>
         ) : repo === null ? (
           <p role="alert" className="alert-error">
             This repository is not available to you.
@@ -156,20 +156,20 @@ export function RepoPage({ repoId }: Props) {
         ) : (
           <>
             <div className="space-y-3">
-              <h1 className="break-all text-xl font-semibold leading-tight text-white">
+              <h1 className="break-all text-xl font-semibold leading-tight text-ink">
                 {repo.github_owner}/{repo.github_name}
               </h1>
               <a
                 href={repo.source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="block break-all text-xs text-indigo-300 underline decoration-indigo-400/40 underline-offset-2 hover:text-indigo-200"
+                className="block break-all text-xs text-accent-text underline decoration-accent/40 underline-offset-2 hover:text-accent-text"
               >
                 {repo.source_url}
               </a>
               <span className={`badge ${statusOf(repo).tone}`}>{statusOf(repo).label}</span>
               {isActive(repo.index_status) ? (
-                <p className="text-xs text-amber-300">
+                <p className="text-xs text-warning">
                   {stageLabel(repo.index_stage, repo.index_status)} ({stageProgress(repo.index_stage).done} of{" "}
                   {stageProgress(repo.index_stage).total})
                   {embedDetail(repo.index_stage, repo.index_embed_done, repo.index_embed_total)
@@ -185,12 +185,12 @@ export function RepoPage({ repoId }: Props) {
             </div>
 
             <dl className="panel grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 p-4 text-sm">
-              <dt className="text-slate-400">Files</dt>
-              <dd className="text-slate-100">{repo.file_count ?? "—"}</dd>
-              <dt className="text-slate-400">Commit</dt>
-              <dd className="font-mono text-slate-100">{repo.commit_sha ? repo.commit_sha.slice(0, 7) : "—"}</dd>
-              <dt className="text-slate-400">Indexed</dt>
-              <dd className="text-slate-100">{formatIST(repo.indexed_at)}</dd>
+              <dt className="text-ink-3">Files</dt>
+              <dd className="text-ink">{repo.file_count ?? "—"}</dd>
+              <dt className="text-ink-3">Commit</dt>
+              <dd className="font-mono text-ink">{repo.commit_sha ? repo.commit_sha.slice(0, 7) : "—"}</dd>
+              <dt className="text-ink-3">Indexed</dt>
+              <dd className="text-ink">{formatIST(repo.indexed_at)}</dd>
             </dl>
 
             <CommandGuide />

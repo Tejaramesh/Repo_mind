@@ -8,8 +8,8 @@ export function SignIn({ error }: Props) {
   return (
     <section className="card space-y-6 p-8">
       <div className="space-y-2">
-        <h2 className="text-2xl font-semibold tracking-tight text-white">Sign in to continue</h2>
-        <p className="text-sm text-slate-400">
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">Sign in to continue</h2>
+        <p className="text-sm text-ink-3">
           Ask questions about public GitHub repositories, with answers grounded in the code.
         </p>
       </div>
@@ -19,10 +19,10 @@ export function SignIn({ error }: Props) {
       >
         Sign in with GitHub
       </a>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         Signing in uses your current GitHub login.{" "}
         <a
-          className="text-indigo-300 underline decoration-indigo-400/40 underline-offset-2 hover:text-indigo-200"
+          className="text-accent-text underline decoration-accent/40 underline-offset-2 hover:text-accent-text"
           href="https://github.com/logout"
           target="_blank"
           rel="noreferrer"

@@ -6,9 +6,9 @@ import { RetentionNotice } from "./RetentionNotice";
 describe("RetentionNotice", () => {
   afterEach(() => cleanup());
 
-  it("states that indexed data persists until deleted", () => {
+  it("states that indexed data and saved conversations persist until deleted", () => {
     render(<RetentionNotice apiBaseUrl="" />);
-    expect(screen.getByText(/persists until you delete it/)).toBeTruthy();
+    expect(screen.getByText(/conversations you save, persist until you delete/)).toBeTruthy();
   });
 
   it("shows the configured backend URL in the footer", () => {

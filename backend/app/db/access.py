@@ -19,7 +19,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, insert, or_, select, text, update
+from sqlalchemy import delete, func, insert, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection, RowMapping
 
@@ -762,6 +762,147 @@ def delete_repository_transaction(
 
 def delete_repository(owner_id: str, repo_id: uuid.UUID, **kwargs) -> bool:
     return delete_repository_transaction(owner_id, repo_id, **kwargs)
+
+
+# ---------------------------------------------------------------- saved conversations (spec 003)
+
+_CONVERSATION_COLUMNS = (
+    m.conversations.c.id,
+    m.conversations.c.repo_id,
+    m.conversations.c.title,
+    m.conversations.c.created_at,
+    m.conversations.c.updated_at,
+)
+
+
+def conversation_exists(
+    owner_id: str, repo_id: uuid.UUID, conversation_id: uuid.UUID, conn: Connection | None = None
+) -> bool:
+    def fn(c: Connection) -> bool:
+        stmt = select(m.conversations.c.id).where(
+            *scope(m.conversations, owner_id, repo_id), m.conversations.c.id == conversation_id
+        )
+        return c.execute(stmt).first() is not None
+
+    return _run(owner_id, conn, fn)
+
+
+def save_turn(
+    owner_id: str,
+    repo_id: uuid.UUID,
+    conversation_id: uuid.UUID | None,
+    title: str,
+    question: str,
+    answer: str,
+    citations: list[dict[str, Any]],
+    confidence: str | None,
+    conn: Connection | None = None,
+) -> uuid.UUID | None:
+    """Append one question and answer, in one transaction.
+
+    With conversation_id None, a new conversation with this title is created first. Returns the conversation
+    ID, or None when the given conversation is not the caller's (or not in this repository).
+    """
+
+    def fn(c: Connection) -> uuid.UUID | None:
+        if conversation_id is None:
+            target = c.execute(
+                insert(m.conversations)
+                .values(owner_id=owner_id, repo_id=repo_id, title=title)
+                .returning(m.conversations.c.id)
+            ).scalar_one()
+        else:
+            if not conversation_exists(owner_id, repo_id, conversation_id, conn=c):
+                return None
+            target = conversation_id
+        c.execute(
+            insert(m.conversation_turns).values(
+                owner_id=owner_id,
+                conversation_id=target,
+                question=question,
+                answer=answer,
+                citations=citations,
+                confidence=confidence,
+            )
+        )
+        c.execute(
+            update(m.conversations)
+            .where(*scope(m.conversations, owner_id, repo_id), m.conversations.c.id == target)
+            .values(updated_at=func.now())
+        )
+        return target
+
+    return _run(owner_id, conn, fn)
+
+
+def list_conversations(
+    owner_id: str, repo_id: uuid.UUID, conn: Connection | None = None
+) -> list[dict[str, Any]]:
+    def fn(c: Connection) -> list[dict[str, Any]]:
+        turn_count = (
+            select(func.count(m.conversation_turns.c.id))
+            .where(m.conversation_turns.c.conversation_id == m.conversations.c.id)
+            .correlate(m.conversations)
+            .scalar_subquery()
+        )
+        stmt = (
+            select(*_CONVERSATION_COLUMNS, turn_count.label("turn_count"))
+            .where(*scope(m.conversations, owner_id, repo_id))
+            .order_by(m.conversations.c.updated_at.desc(), m.conversations.c.id)
+        )
+        return _rows(c.execute(stmt))
+
+    return _run(owner_id, conn, fn)
+
+
+def get_conversation(
+    owner_id: str, conversation_id: uuid.UUID, conn: Connection | None = None
+) -> dict[str, Any] | None:
+    """The conversation with its turns in order, or None when it is not the caller's."""
+
+    def fn(c: Connection) -> dict[str, Any] | None:
+        conv = _row(
+            c.execute(
+                select(*_CONVERSATION_COLUMNS).where(
+                    *scope(m.conversations, owner_id), m.conversations.c.id == conversation_id
+                )
+            )
+        )
+        if conv is None:
+            return None
+        turns = c.execute(
+            select(
+                m.conversation_turns.c.id,
+                m.conversation_turns.c.question,
+                m.conversation_turns.c.answer,
+                m.conversation_turns.c.citations,
+                m.conversation_turns.c.confidence,
+                m.conversation_turns.c.created_at,
+            )
+            .where(
+                *scope(m.conversation_turns, owner_id),
+                m.conversation_turns.c.conversation_id == conversation_id,
+            )
+            .order_by(m.conversation_turns.c.created_at, m.conversation_turns.c.id)
+        )
+        conv["turns"] = _rows(turns)
+        return conv
+
+    return _run(owner_id, conn, fn)
+
+
+def delete_conversation(
+    owner_id: str, conversation_id: uuid.UUID, conn: Connection | None = None
+) -> bool:
+    def fn(c: Connection) -> bool:
+        result = c.execute(
+            delete(m.conversations).where(
+                *scope(m.conversations, owner_id), m.conversations.c.id == conversation_id
+            )
+        )
+        return result.rowcount > 0
+
+    return _run(owner_id, conn, fn)
 
 
 # ---------------------------------------------------------------- import graph and impact (US6)

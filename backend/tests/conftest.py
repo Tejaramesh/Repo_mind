@@ -50,6 +50,8 @@ TABLES_TO_TRUNCATE = (
     "staging_chunks",
     "revoked_sessions",
     "index_jobs",
+    "conversation_turns",
+    "conversations",
     "repositories",
     "api_tokens",
     "auth_codes",

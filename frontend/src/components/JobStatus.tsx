@@ -56,14 +56,14 @@ export function JobStatus({ jobId, onFinished }: Props) {
     );
   }
   if (!job) {
-    return <p className="text-sm text-slate-400">Checking indexing status…</p>;
+    return <p className="text-sm text-ink-3">Checking indexing status…</p>;
   }
   const tone =
     job.status === "done"
-      ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
+      ? "border-success-line bg-success-soft text-success"
       : job.status === "failed"
-        ? "border-rose-400/25 bg-rose-500/10 text-rose-200"
-        : "border-amber-400/25 bg-amber-400/10 text-amber-200";
+        ? "border-danger-line bg-danger-soft text-danger"
+        : "border-warning-line bg-warning-soft text-warning";
   if (job.status === "failed") {
     return (
       <div role="alert" className={`rounded-xl border px-3.5 py-2.5 text-sm ${tone}`}>
@@ -83,12 +83,12 @@ export function JobStatus({ jobId, onFinished }: Props) {
     <div className={`rounded-xl border px-3.5 py-2.5 text-sm ${tone}`} aria-live="polite">
       <span className="font-medium">{stageLabel(job.stage, job.status)}</span>
       {job.status === "running" ? (
-        <span className="ml-2 text-xs text-amber-200">
+        <span className="ml-2 text-xs text-warning">
           Step {stageProgress(job.stage).done} of {stageProgress(job.stage).total}
         </span>
       ) : null}
       {embedDetail(job.stage, job.embed_done, job.embed_total) ? (
-        <p className="mt-1 text-xs text-amber-200">
+        <p className="mt-1 text-xs text-warning">
           {embedDetail(job.stage, job.embed_done, job.embed_total)}
         </p>
       ) : null}

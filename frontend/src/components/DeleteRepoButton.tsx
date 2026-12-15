@@ -38,12 +38,12 @@ export function DeleteRepoButton({ repoId, label, onDeleted }: Props) {
             setResult(null);
             setAsking(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/25 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/10"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-danger-line px-3 py-1.5 text-xs font-medium text-danger transition hover:bg-danger-soft"
         >
           Delete indexed data
         </button>
       ) : (
-        <div role="dialog" aria-label="Confirm deletion" className="panel space-y-3 p-4 text-sm text-slate-300">
+        <div role="dialog" aria-label="Confirm deletion" className="panel space-y-3 p-4 text-sm text-ink-2">
           <p>
             Delete the indexed data for {label}? This removes RepoMind&apos;s copy only. It does not
             change the repository on GitHub.
@@ -67,7 +67,7 @@ export function DeleteRepoButton({ repoId, label, onDeleted }: Props) {
           </div>
         </div>
       )}
-      {result ? <p role="status" className="text-xs text-slate-400">{result}</p> : null}
+      {result ? <p role="status" className="text-xs text-ink-3">{result}</p> : null}
     </div>
   );
 }

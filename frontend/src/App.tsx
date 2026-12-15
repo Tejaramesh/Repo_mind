@@ -7,6 +7,7 @@ import {
   setSessionToken,
   setUnauthorizedHandler,
 } from "./api/client";
+import { AppHeader } from "./components/AppHeader";
 import { JobStatus } from "./components/JobStatus";
 import { RepoList } from "./components/RepoList";
 import { RepoPage } from "./components/RepoPage";
@@ -18,20 +19,6 @@ import { repoHref, useRoute } from "./router";
 
 interface ExchangeResponse {
   session_token: string;
-}
-
-function Brand() {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-sm font-bold text-white shadow-lg shadow-indigo-900/40">
-        R
-      </span>
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight text-white">RepoMind</h1>
-        <p className="text-xs text-slate-400">Cited answers from public code</p>
-      </div>
-    </div>
-  );
 }
 
 export function App() {
@@ -70,51 +57,51 @@ export function App() {
       .catch((err) => setSignInError(messageOf(err)));
   }, []);
 
+  function signOut() {
+    // Revoke the session on the server first, then drop it from this browser.
+    // A failed call still signs out here; the server session then expires on its own.
+    apiRequest("POST", "/auth/logout")
+      .catch(() => undefined)
+      .finally(() => {
+        clearSessionToken();
+        setSignedIn(false);
+      });
+  }
+
   if (!signedIn) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-6 py-16">
+      <div className="flex min-h-screen flex-col">
+        <AppHeader width="fluid" />
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
         <div className="w-full max-w-md space-y-8">
-          <div className="flex justify-center">
-            <Brand />
-          </div>
           <SignIn error={signInError} />
           <RetentionNotice />
+        </div>
         </div>
       </div>
     );
   }
 
   if (route.name === "repo") {
-    return <RepoPage key={route.repoId} repoId={route.repoId} />;
+    return (
+      <div className="flex min-h-screen flex-col">
+        <AppHeader onSignOut={signOut} width="fluid" />
+        <RepoPage key={route.repoId} repoId={route.repoId} />
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen">
+      <AppHeader onSignOut={signOut} />
       <div className="mx-auto max-w-5xl space-y-10 px-6 py-10">
-        <header className="flex items-center justify-between">
-          <Brand />
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={() => {
-              // Revoke the session on the server first, then drop it from this browser.
-              // A failed call still signs out here; the server session then expires on its own.
-              apiRequest("POST", "/auth/logout").catch(() => undefined).finally(() => {
-                clearSessionToken();
-                setSignedIn(false);
-              });
-            }}
-          >
-            Sign out
-          </button>
-        </header>
 
         <section className="space-y-3 pt-4">
           <p className="eyebrow">Ask any codebase</p>
-          <h2 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-            Answers grounded in the <span className="bg-gradient-to-r from-indigo-300 to-violet-300 bg-clip-text text-transparent">actual code</span>.
+          <h2 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+            Answers grounded in the <span className="text-accent-text">actual code</span>.
           </h2>
-          <p className="max-w-2xl text-base text-slate-400">
+          <p className="max-w-2xl text-base text-ink-3">
             Paste a public GitHub URL. RepoMind indexes it in the background, then answers questions with the
             exact file and line numbers behind each claim.
           </p>
@@ -122,8 +109,8 @@ export function App() {
 
         <section className="card space-y-5 p-6 sm:p-7">
           <div>
-            <h3 className="text-lg font-semibold text-white">Add a repository</h3>
-            <p className="mt-1 text-sm text-slate-400">Indexing runs in the background. You can leave this page.</p>
+            <h3 className="text-lg font-semibold text-ink">Add a repository</h3>
+            <p className="mt-1 text-sm text-ink-3">Indexing runs in the background. You can leave this page.</p>
           </div>
           <RepoUrlForm
             onQueued={(result) => {
@@ -141,8 +128,8 @@ export function App() {
 
         <section className="space-y-4">
           <div>
-            <h3 className="text-lg font-semibold text-white">Your repositories</h3>
-            <p className="text-sm text-slate-400">Open a ready repository to ask questions and run impact analysis.</p>
+            <h3 className="text-lg font-semibold text-ink">Your repositories</h3>
+            <p className="text-sm text-ink-3">Open a ready repository to ask questions and run impact analysis.</p>
           </div>
           <RepoList
             selectedId={null}
