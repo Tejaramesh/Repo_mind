@@ -17,6 +17,8 @@ OWNER_TABLES = {
     "staging_dependency_links",
     "index_jobs",
     "api_tokens",
+    "conversations",
+    "conversation_turns",
 }
 # A SQL keyword directly before an owner table name (FROM chunks, INTO chunks, UPDATE repositories...).
 SQL_TABLE_REF = re.compile(

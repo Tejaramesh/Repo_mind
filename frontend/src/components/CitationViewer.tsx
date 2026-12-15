@@ -16,14 +16,14 @@ export function CitationViewer({ citation }: Props) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 rounded-md bg-indigo-400/10 px-2 py-1 font-mono text-xs text-indigo-200 ring-1 ring-inset ring-indigo-400/25 transition hover:bg-indigo-400/20"
+        className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft px-2 py-1 font-mono text-xs text-accent-text ring-1 ring-inset ring-accent/20 transition hover:bg-accent-soft"
       >
         {where}
       </button>
       {open ? (
-        <div className="mt-2 space-y-2 rounded-xl border border-white/10 bg-slate-950/70 p-3.5">
-          <p className="font-mono text-xs text-slate-400">{where}</p>
-          <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-200">
+        <div className="mt-2 space-y-2 rounded-xl border border-line bg-subtle p-3.5">
+          <p className="font-mono text-xs text-ink-3">{where}</p>
+          <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-2">
             {citation.excerpt}
           </pre>
         </div>

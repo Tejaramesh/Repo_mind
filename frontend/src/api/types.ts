@@ -43,7 +43,37 @@ export interface Citation {
 export interface AskResponse {
   answer: string;
   citations: Citation[];
-  confidence: "high" | "low" | string;
+  /** Null for the fallback answer, which has no confidence. */
+  confidence: "high" | "low" | null;
+  /** The conversation this answer was saved to (spec 003). */
+  conversation_id: string;
+}
+
+/** One saved question and answer (spec 003). */
+export interface ConversationTurn {
+  id: string;
+  question: string;
+  answer: string;
+  citations: Citation[];
+  confidence: "high" | "low" | null;
+  created_at: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  turn_count: number;
+}
+
+export interface ConversationDetail {
+  id: string;
+  repo_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  turns: ConversationTurn[];
 }
 
 export interface ImpactDependent {

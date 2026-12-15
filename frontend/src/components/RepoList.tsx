@@ -45,15 +45,15 @@ function IndexProgress({
   const detail = embedDetail(stage, embedDone, embedTotal);
   return (
     <div className="mt-4 space-y-2" aria-live="polite">
-      <p className="text-xs text-amber-300">{stageLabel(stage, status)}</p>
-      {detail ? <p className="text-xs text-amber-200">{detail}</p> : null}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+      <p className="text-xs text-warning">{stageLabel(stage, status)}</p>
+      {detail ? <p className="text-xs text-warning">{detail}</p> : null}
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-violet-400 transition-all duration-500"
+          className="h-full rounded-full bg-accent transition-all duration-500"
           style={{ width: `${percent}%` }}
         />
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         Step {Math.max(done, 1)} of {total}
         {stage ? "" : " (waiting to start)"}
       </p>
@@ -102,13 +102,13 @@ export function RepoList({ selectedId, refreshKey, onSelect, onDeleted }: Props)
     );
   }
   if (repos === null) {
-    return <p className="text-sm text-slate-400">Loading repositories…</p>;
+    return <p className="text-sm text-ink-3">Loading repositories…</p>;
   }
   if (repos.length === 0) {
     return (
       <div className="card p-8 text-center">
-        <p className="text-sm text-slate-300">No repositories yet.</p>
-        <p className="mt-1 text-sm text-slate-500">Add a public repository URL above to start.</p>
+        <p className="text-sm text-ink-2">No repositories yet.</p>
+        <p className="mt-1 text-sm text-ink-3">Add a public repository URL above to start.</p>
       </div>
     );
   }
@@ -121,7 +121,7 @@ export function RepoList({ selectedId, refreshKey, onSelect, onDeleted }: Props)
           <li
             key={repo.repo_id}
             className={`card p-5 transition ${
-              selected ? "ring-2 ring-indigo-400/60" : "hover:border-white/20 hover:bg-white/[0.06]"
+              selected ? "ring-2 ring-accent" : "hover:border-line-strong hover:bg-muted"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
@@ -130,7 +130,7 @@ export function RepoList({ selectedId, refreshKey, onSelect, onDeleted }: Props)
                 onClick={() => onSelect(repo.repo_id, label)}
                 aria-pressed={selected}
                 disabled={!repo.has_complete_index}
-                className="break-all text-left font-medium text-white transition hover:text-indigo-300 disabled:cursor-not-allowed disabled:text-slate-500"
+                className="break-all text-left font-medium text-ink transition hover:text-accent-text disabled:cursor-not-allowed disabled:text-ink-4"
               >
                 {label}
                 {selected ? " (selected)" : ""}

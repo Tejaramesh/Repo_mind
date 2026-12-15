@@ -28,7 +28,13 @@ def thresholds() -> tuple[float, float]:
     return low, high
 
 
-def ask(principal: Principal, repo_id: uuid.UUID, question: str, providers) -> dict:
+def ask(
+    principal: Principal,
+    repo_id: uuid.UUID,
+    question: str,
+    providers,
+    conversation_id: uuid.UUID | None = None,
+) -> dict:
     started = time.monotonic()
     owner_key = owner_hash(principal.owner_id)
 
@@ -43,6 +49,11 @@ def ask(principal: Principal, repo_id: uuid.UUID, question: str, providers) -> d
             "Indexing is not finished for this repository.",
             extra={"status": status},
         )
+    # Checked before retrieval, so a bad conversation ID costs no model call.
+    if conversation_id is not None and not access.conversation_exists(
+        principal.owner_id, repo_id, conversation_id
+    ):
+        raise ApiError(404, "conversation_not_found", "This conversation is not available to you.")
 
     allowed, retry_after = question_limiter.allow(principal.owner_id)
     if not allowed:
@@ -72,6 +83,29 @@ def ask(principal: Principal, repo_id: uuid.UUID, question: str, providers) -> d
             503, "answer_unavailable", "RepoMind could not produce an answer. Try again."
         ) from exc
 
+    citations = [
+        {
+            "file_path": c.file_path,
+            "start_line": c.start_line,
+            "end_line": c.end_line,
+            "excerpt": c.excerpt,
+        }
+        for c in result.citations
+    ]
+    # Saved in the same transaction as a new conversation, so a failed save leaves nothing behind.
+    saved_id = access.save_turn(
+        principal.owner_id,
+        repo_id,
+        conversation_id,
+        question.strip()[:80],
+        question,
+        result.answer,
+        citations,
+        result.confidence,
+    )
+    if saved_id is None:
+        raise ApiError(404, "conversation_not_found", "This conversation is not available to you.")
+
     log_event(
         "question",
         outcome="fallback" if result.is_fallback else "answered",
@@ -81,14 +115,7 @@ def ask(principal: Principal, repo_id: uuid.UUID, question: str, providers) -> d
     )
     return {
         "answer": result.answer,
-        "citations": [
-            {
-                "file_path": c.file_path,
-                "start_line": c.start_line,
-                "end_line": c.end_line,
-                "excerpt": c.excerpt,
-            }
-            for c in result.citations
-        ],
+        "citations": citations,
         "confidence": result.confidence,
+        "conversation_id": str(saved_id),
     }

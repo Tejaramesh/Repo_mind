@@ -60,6 +60,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
 
     from app.api.routes import ask as ask_routes
     from app.api.routes import auth as auth_routes
+    from app.api.routes import conversations as conversations_routes
     from app.api.routes import impact as impact_routes
     from app.api.routes import ingest as ingest_routes
     from app.api.routes import jobs as jobs_routes
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
     app.include_router(repos_routes.router)
     app.include_router(impact_routes.router)
     app.include_router(tokens_routes.router)
+    app.include_router(conversations_routes.router)
 
     return app
 

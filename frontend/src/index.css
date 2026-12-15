@@ -2,60 +2,122 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design system: one set of tokens and component classes used by every screen. */
+/*
+ * Design system: one set of semantic tokens for both themes. Components use names such as
+ * bg-surface and text-ink; the values below change with the theme. Accent is indigo.
+ * Channels are "r g b" so Tailwind can apply opacity (bg-accent/20).
+ */
+
+:root {
+  --canvas: 245 247 251;
+  --wash: 238 242 255;
+  --surface: 255 255 255;
+  --subtle: 249 250 251;
+  --muted: 243 244 246;
+  --line: 229 231 235;
+  --line-strong: 209 213 219;
+  --ink: 17 24 39;
+  --ink-2: 31 41 55;
+  --ink-3: 107 114 128;
+  --ink-4: 156 163 175;
+  --on-accent: 255 255 255;
+  --accent: 79 70 229;
+  --accent-hover: 67 56 202;
+  --accent-text: 67 56 202;
+  --accent-soft: 238 242 255;
+  --success: 4 120 87;
+  --success-soft: 236 253 245;
+  --success-line: 167 243 208;
+  --warning: 180 83 9;
+  --warning-soft: 255 251 235;
+  --warning-line: 253 230 138;
+  --danger: 185 28 28;
+  --danger-soft: 254 242 242;
+  --danger-line: 254 202 202;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: 9 12 24;
+  --wash: 24 30 62;
+  --surface: 17 22 38;
+  --subtle: 22 28 46;
+  --muted: 30 37 56;
+  --line: 39 47 66;
+  --line-strong: 58 68 90;
+  --ink: 241 245 249;
+  --ink-2: 226 232 240;
+  --ink-3: 148 163 184;
+  --ink-4: 100 116 139;
+  --on-accent: 255 255 255;
+  --accent: 99 102 241;
+  --accent-hover: 129 140 248;
+  --accent-text: 165 180 252;
+  --accent-soft: 30 27 75;
+  --success: 110 231 183;
+  --success-soft: 6 40 33;
+  --success-line: 20 83 60;
+  --warning: 252 211 77;
+  --warning-soft: 43 32 8;
+  --warning-line: 102 72 16;
+  --danger: 248 113 113;
+  --danger-soft: 42 14 18;
+  --danger-line: 127 29 29;
+  color-scheme: dark;
+}
 
 @layer base {
   html,
   body {
     margin: 0;
     min-height: 100%;
-    color: #e2e8f0;
-    background-color: #0a0f1e;
+    color: rgb(var(--ink));
+    background-color: rgb(var(--canvas));
+    background-image: linear-gradient(180deg, rgb(var(--wash)) 0, rgb(var(--canvas)) 380px);
+    background-repeat: no-repeat;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Inter", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
-  body {
-    background-image:
-      radial-gradient(1100px 620px at 8% -12%, rgba(99, 102, 241, 0.28), transparent 60%),
-      radial-gradient(900px 560px at 108% 4%, rgba(168, 85, 247, 0.2), transparent 60%),
-      radial-gradient(860px 620px at 46% 118%, rgba(14, 165, 233, 0.16), transparent 62%);
-    background-attachment: fixed;
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
   }
 
-  :focus-visible {
-    outline: 2px solid #818cf8;
-    outline-offset: 2px;
+  ::selection {
+    background-color: rgb(var(--accent-soft));
+    color: rgb(var(--ink));
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-xl shadow-black/20 backdrop-blur-xl;
+    @apply rounded-2xl border border-line bg-surface shadow-sm;
   }
 
   .panel {
-    @apply rounded-xl border border-white/10 bg-slate-950/60;
+    @apply rounded-xl border border-line bg-subtle;
   }
 
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-widest text-indigo-300/90;
+    @apply text-xs font-semibold uppercase tracking-wider text-accent-text;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-900/40 transition hover:from-indigo-400 hover:to-violet-400 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent shadow-sm transition hover:bg-accent-hover active:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink-2 shadow-sm transition hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
 
+  /* Destructive buttons keep fixed colors so the label stays readable in both themes. */
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .input {
-    @apply w-full rounded-xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 transition focus:border-indigo-400/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/25;
+    @apply w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-4 transition focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
   }
 
   .badge {
@@ -63,26 +125,61 @@
   }
 
   .badge-ready {
-    @apply bg-emerald-400/10 text-emerald-300 ring-emerald-400/30;
+    @apply bg-success-soft text-success ring-success-line;
   }
 
   .badge-indexing {
-    @apply bg-amber-400/10 text-amber-300 ring-amber-400/30;
+    @apply bg-warning-soft text-warning ring-warning-line;
   }
 
   .badge-failed {
-    @apply bg-rose-400/10 text-rose-300 ring-rose-400/30;
+    @apply bg-danger-soft text-danger ring-danger-line;
   }
 
   .badge-idle {
-    @apply bg-white/5 text-slate-300 ring-white/10;
+    @apply bg-muted text-ink-2 ring-line;
   }
 
   .alert-error {
-    @apply rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200;
+    @apply rounded-lg border border-danger-line bg-danger-soft px-3.5 py-2.5 text-sm text-danger;
   }
 
   .alert-warn {
-    @apply rounded-xl border border-amber-400/25 bg-amber-400/10 px-3.5 py-2.5 text-sm text-amber-200;
+    @apply rounded-lg border border-warning-line bg-warning-soft px-3.5 py-2.5 text-sm text-warning;
+  }
+
+  /* Rendered model and repository text (see components/console/Markdown.tsx). */
+  .markdown code:not(pre > code) {
+    @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-ink-2;
+  }
+
+  .markdown ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+
+  .markdown ol {
+    @apply list-decimal space-y-1 pl-5;
+  }
+
+  .markdown h1,
+  .markdown h2,
+  .markdown h3 {
+    @apply pt-2 font-semibold text-ink;
+  }
+
+  .markdown h1 {
+    @apply text-lg;
+  }
+
+  .markdown h2 {
+    @apply text-base;
+  }
+
+  .markdown h3 {
+    @apply text-sm;
+  }
+
+  .markdown hr {
+    @apply border-line;
   }
 }
