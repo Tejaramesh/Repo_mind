@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="DejaVu Sans, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <!-- background -->
+  <rect x="0" y="0" width="1600" height="900" fill="#ffffff"/>
+
+  <!-- title -->
+  <text x="800" y="62" text-anchor="middle" font-size="36" font-weight="bold" fill="#0f172a">RepoMind architecture: three processes, one database</text>
+
+  <!-- ===== FRONTEND ===== -->
+  <rect x="40" y="120" width="380" height="200" rx="14" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/>
+  <text x="230" y="162" text-anchor="middle" font-size="24" font-weight="bold" fill="#0c4a6e">FRONTEND (browser)</text>
+  <text x="230" y="196" text-anchor="middle" font-size="16" fill="#0f172a">React 18 · TypeScript (strict) · Vite</text>
+  <text x="230" y="222" text-anchor="middle" font-size="16" fill="#0f172a">Tailwind CSS · typed client from OpenAPI</text>
+  <text x="230" y="252" text-anchor="middle" font-size="16" fill="#0f172a">Command console: /ask  /impact  /help</text>
+  <text x="230" y="282" text-anchor="middle" font-size="16" fill="#0f172a">Session token in sessionStorage</text>
+
+  <!-- ===== API ===== -->
+  <rect x="610" y="120" width="380" height="200" rx="14" fill="#dcfce7" stroke="#15803d" stroke-width="3"/>
+  <text x="800" y="162" text-anchor="middle" font-size="24" font-weight="bold" fill="#14532d">API (FastAPI + Uvicorn)</text>
+  <text x="800" y="196" text-anchor="middle" font-size="16" fill="#0f172a">Python 3.12 · SQLAlchemy 2 Core · Alembic</text>
+  <text x="800" y="222" text-anchor="middle" font-size="16" fill="#0f172a">Routes → services → access.py</text>
+  <text x="800" y="252" text-anchor="middle" font-size="16" fill="#0f172a">Owner comes only from the auth token</text>
+  <text x="800" y="282" text-anchor="middle" font-size="16" fill="#0f172a">GitHub sign-in · /ask · /impact · /repos</text>
+
+  <!-- ===== OPENROUTER ===== -->
+  <rect x="1180" y="120" width="380" height="200" rx="14" fill="#fef3c7" stroke="#b45309" stroke-width="3"/>
+  <text x="1370" y="162" text-anchor="middle" font-size="24" font-weight="bold" fill="#78350f">OPENROUTER (models)</text>
+  <text x="1370" y="196" text-anchor="middle" font-size="16" fill="#0f172a">Embeddings: text-embedding-3-small</text>
+  <text x="1370" y="222" text-anchor="middle" font-size="16" fill="#0f172a">openai/…, 1024 dimensions</text>
+  <text x="1370" y="252" text-anchor="middle" font-size="16" fill="#0f172a">Answers: anthropic/claude-haiku-5.5</text>
+  <text x="1370" y="282" text-anchor="middle" font-size="16" fill="#0f172a">Tool calling for answers and impact</text>
+
+  <!-- ===== WORKER ===== -->
+  <rect x="40" y="440" width="380" height="200" rx="14" fill="#ede9fe" stroke="#6d28d9" stroke-width="3"/>
+  <text x="230" y="482" text-anchor="middle" font-size="24" font-weight="bold" fill="#4c1d95">WORKER PROCESS</text>
+  <text x="230" y="516" text-anchor="middle" font-size="16" fill="#0f172a">Claims jobs from the index_jobs table</text>
+  <text x="230" y="542" text-anchor="middle" font-size="16" fill="#0f172a">Shallow clone · secret scan</text>
+  <text x="230" y="568" text-anchor="middle" font-size="16" fill="#0f172a">Chunk (ast / tree-sitter) · embed chunks</text>
+  <text x="230" y="598" text-anchor="middle" font-size="16" fill="#0f172a">Publish atomically (staging → live)</text>
+
+  <!-- ===== POSTGRES ===== -->
+  <rect x="610" y="440" width="380" height="200" rx="14" fill="#f1f5f9" stroke="#334155" stroke-width="3"/>
+  <text x="800" y="482" text-anchor="middle" font-size="24" font-weight="bold" fill="#0f172a">POSTGRES 16 + pgvector</text>
+  <text x="800" y="516" text-anchor="middle" font-size="16" fill="#0f172a">Supabase-hosted</text>
+  <text x="800" y="542" text-anchor="middle" font-size="16" fill="#0f172a">Chunks · embeddings · import graph · jobs</text>
+  <text x="800" y="568" text-anchor="middle" font-size="16" fill="#0f172a">Row-level security as a second layer</text>
+  <text x="800" y="598" text-anchor="middle" font-size="16" fill="#0f172a">App role: repomind_app</text>
+
+  <!-- ===== GITHUB ===== -->
+  <rect x="40" y="740" width="380" height="120" rx="14" fill="#f8fafc" stroke="#475569" stroke-width="3"/>
+  <text x="230" y="782" text-anchor="middle" font-size="24" font-weight="bold" fill="#0f172a">GITHUB</text>
+  <text x="230" y="814" text-anchor="middle" font-size="16" fill="#0f172a">Public visibility check (no credentials)</text>
+  <text x="230" y="840" text-anchor="middle" font-size="16" fill="#0f172a">Shallow git clone of public repos only</text>
+
+  <!-- ===== ARROWS ===== -->
+  <!-- Frontend -> API -->
+  <line x1="420" y1="220" x2="606" y2="220" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="513" y="206" text-anchor="middle" font-size="14" fill="#334155">HTTPS + bearer token</text>
+
+  <!-- API -> OpenRouter -->
+  <line x1="994" y1="220" x2="1176" y2="220" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="1085" y="206" text-anchor="middle" font-size="14" fill="#334155">embed · answer</text>
+
+  <!-- API -> Postgres -->
+  <line x1="800" y1="324" x2="800" y2="436" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="818" y="386" font-size="14" fill="#334155">enqueue jobs · owner-scoped reads</text>
+
+  <!-- Worker -> Postgres -->
+  <line x1="424" y1="540" x2="606" y2="540" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="515" y="526" text-anchor="middle" font-size="14" fill="#334155">publish atomically</text>
+
+  <!-- Worker -> GitHub -->
+  <line x1="230" y1="644" x2="230" y2="736" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="248" y="696" font-size="14" fill="#334155">clone (public, no credentials)</text>
+</svg>

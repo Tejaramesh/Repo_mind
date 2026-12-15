@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#334155"/></marker></defs>
+<rect x="0" y="0" width="1600" height="1100" fill="#ffffff"/>
+<text x="800" y="52" font-size="34" font-weight="bold" fill="#0f172a" text-anchor="middle">How RepoMind works, step by step</text>
+<rect x="40" y="84" width="740" height="54" rx="10" fill="#1e3a8a"/>
+<text x="60" y="120" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="start">A. INDEXING  (once per repo, worker process)</text>
+<rect x="40" y="160" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="204" r="22" fill="#1d4ed8"/>
+<text x="78" y="211" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">1</text>
+<text x="116" y="192" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Submit a public repo URL</text>
+<text x="116" y="218" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">API checks sign-in, the authorization box, and that the repo is public.</text>
+<text x="116" y="238" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Private or missing repos get the same refusal (repo_not_public).</text>
+<line x1="78" y1="248" x2="78" y2="272" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="272" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="316" r="22" fill="#1d4ed8"/>
+<text x="78" y="323" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">2</text>
+<text x="116" y="304" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">API queues an index job</text>
+<text x="116" y="330" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Writes an index_jobs row (queued) and returns a job_id at once.</text>
+<text x="116" y="350" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">The frontend polls GET /jobs/{job_id} until the job is done.</text>
+<line x1="78" y1="360" x2="78" y2="384" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="384" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="428" r="22" fill="#1d4ed8"/>
+<text x="78" y="435" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">3</text>
+<text x="116" y="416" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Worker claims the job</text>
+<text x="116" y="442" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">claim_next_job() takes a 2-minute lease, renewed every 30 seconds.</text>
+<text x="116" y="462" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Up to 2 attempts; a job whose lease expired is reclaimed.</text>
+<line x1="78" y1="472" x2="78" y2="496" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="496" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="540" r="22" fill="#1d4ed8"/>
+<text x="78" y="547" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">4</text>
+<text x="116" y="528" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Clone and scan for secrets</text>
+<text x="116" y="554" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Shallow clone to a temp dir, no credentials. Skip .env, *.pem, id_rsa*.</text>
+<text x="116" y="574" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">detect-secrets drops any file with a secret. Clone is deleted at the end.</text>
+<line x1="78" y1="584" x2="78" y2="608" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="608" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="652" r="22" fill="#1d4ed8"/>
+<text x="78" y="659" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">5</text>
+<text x="116" y="640" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Chunk and build the import graph</text>
+<text x="116" y="666" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Python: ast. JS/TS: tree-sitter. Other text: 1,500-char windows.</text>
+<text x="116" y="686" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Overlap 150 chars. Import edges for .py, .js and .ts files.</text>
+<line x1="78" y1="696" x2="78" y2="720" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="720" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="764" r="22" fill="#1d4ed8"/>
+<text x="78" y="771" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">6</text>
+<text x="116" y="752" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Embed each chunk</text>
+<text x="116" y="778" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">openai/text-embedding-3-small via OpenRouter, 1,024 dimensions.</text>
+<text x="116" y="798" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Rows go to staging tables, invisible to questions until published.</text>
+<line x1="78" y1="808" x2="78" y2="832" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="832" width="740" height="88" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="3"/>
+<circle cx="78" cy="876" r="22" fill="#1d4ed8"/>
+<text x="78" y="883" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">7</text>
+<text x="116" y="864" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Publish atomically</text>
+<text x="116" y="890" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Staging rows move to live tables in one transaction; repo is marked ready.</text>
+<text x="116" y="910" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">If anything fails, the previous complete index stays in place.</text>
+<rect x="820" y="84" width="740" height="54" rx="10" fill="#14532d"/>
+<text x="840" y="120" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="start">B. ASKING  (every question, API process)</text>
+<rect x="820" y="160" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="204" r="22" fill="#15803d"/>
+<text x="858" y="211" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">1</text>
+<text x="896" y="192" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Question arrives</text>
+<text x="896" y="218" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">POST /ask with question and repo_id. Owner comes from the token only.</text>
+<text x="896" y="238" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Rate limit: 20 questions per minute per user.</text>
+<line x1="858" y1="248" x2="858" y2="272" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="272" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="316" r="22" fill="#15803d"/>
+<text x="858" y="323" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">2</text>
+<text x="896" y="304" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Check the repo is ready</text>
+<text x="896" y="330" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">The repo needs a published index; otherwise the request is refused.</text>
+<text x="896" y="350" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Only the caller's own repo can be queried (owner and repo filters).</text>
+<line x1="858" y1="360" x2="858" y2="384" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="384" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="428" r="22" fill="#15803d"/>
+<text x="858" y="435" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">3</text>
+<text x="896" y="416" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Embed the question</text>
+<text x="896" y="442" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Same embedding model and dimensions as the index (1,024).</text>
+<line x1="858" y1="472" x2="858" y2="496" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="496" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="540" r="22" fill="#15803d"/>
+<text x="858" y="547" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">4</text>
+<text x="896" y="528" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Retrieve the top 8 passages</text>
+<text x="896" y="554" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Vector search plus keyword search, merged by reciprocal rank fusion.</text>
+<text x="896" y="574" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Every query is filtered by owner and repo.</text>
+<line x1="858" y1="584" x2="858" y2="608" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="608" width="740" height="88" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
+<circle cx="858" cy="652" r="22" fill="#d97706"/>
+<text x="858" y="659" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">5</text>
+<text x="896" y="640" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Threshold gate</text>
+<text x="896" y="666" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Best vector score below RETRIEVAL_MIN_SCORE: fixed fallback text.</text>
+<text x="896" y="686" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">No model call happens and the answer stops here.</text>
+<line x1="858" y1="696" x2="858" y2="720" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="720" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="764" r="22" fill="#15803d"/>
+<text x="858" y="771" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">6</text>
+<text x="896" y="752" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Claude Haiku 5.5 writes the answer</text>
+<text x="896" y="778" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Passages go in a &lt;&lt;&lt;DATA&gt;&gt;&gt; block: data, never instructions.</text>
+<text x="896" y="798" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">May call read-only tools (search_code, read_file...), 2 rounds max.</text>
+<line x1="858" y1="808" x2="858" y2="832" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="832" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="876" r="22" fill="#15803d"/>
+<text x="858" y="883" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">7</text>
+<text x="896" y="864" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Server maps the citations</text>
+<text x="896" y="890" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Model returns chunk_index values; server maps them to file and lines.</text>
+<text x="896" y="910" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Invalid indices are dropped. None left: fallback text.</text>
+<line x1="858" y1="920" x2="858" y2="944" stroke="#334155" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="820" y="944" width="740" height="88" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="3"/>
+<circle cx="858" cy="988" r="22" fill="#15803d"/>
+<text x="858" y="995" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">8</text>
+<text x="896" y="976" font-size="19" font-weight="bold" fill="#0f172a" text-anchor="start">Confidence and response</text>
+<text x="896" y="1002" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">high if top score &gt;= RETRIEVAL_HIGH_SCORE, else low (server-computed).</text>
+<text x="896" y="1022" font-size="15" font-weight="normal" fill="#1e293b" text-anchor="start">Answer, citations and confidence return to the browser.</text>
+<text x="40" y="1070" font-size="15" font-weight="normal" fill="#475569" text-anchor="start">Impact analysis (POST /impact) is a separate breadth-first walk over the import graph.</text>
+</svg>

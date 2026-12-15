@@ -39,7 +39,8 @@ The API and the worker are separate processes. They share only the database, a S
 - **Identity comes only from the `Authorization` header** (`app/api/deps.py`). It is either a session token (signed with `SESSION_SIGNING_KEY`, and checked against `revoked_sessions` on every request) or a personal access token (`rmpat_…`, stored as a hash). Request bodies and query strings never supply `owner_id`.
 - **`app/db/access.py` is the only module that touches owner-scoped tables.** Each function adds the `owner_id` and `repo_id` predicates itself, and runs in `owner_transaction()`, which sets `app.owner_id` for row-level security. Postgres RLS is the second layer. The app connects as the non-owner role `repomind_app`.
 - `tests/unit/test_no_direct_sql.py` fails if any other module names those tables in SQL or in attribute access. Services and routes also may not import `app.db.models` or `app.db.session`.
-- The only cross-owner paths are `claim_job()` and `token_by_hash()`. Both use `system_transaction()`. The constitution lists them as the only exceptions. `auth_codes` has no RLS and holds no repository data, so its lookup runs without an owner context.
+- The constitution names `claim_job()` and `token_by_hash()` as the only cross-owner exceptions. Both use `system_transaction()`. `consume_auth_code()` and `purge_expired_auth_codes()` also use `system_transaction()`, because `auth_codes` has no RLS and holds no repository data.
+- Saved conversations are owner-scoped (`conversations` and `conversation_turns`, migration 0008). They are reached only through `access.py` functions (`save_turn`, `list_conversations`, `get_conversation`, `delete_conversation`, `conversation_exists`), and deleting a repository cascades to them.
 
 ### Ingestion (`app/ingestion/pipeline.py: run_job`)
 
@@ -52,32 +53,31 @@ The API and the worker are separate processes. They share only the database, a S
 
 ### Question answering (`services/qa_service.py` → `retrieval/`)
 
-- `retrieval/search.retrieve` embeds the question and calls `access.search_chunks` for the top `TOP_K=8`.
+- `retrieval/search.retrieve` embeds the question, then runs `access.search_chunks` (vector) and `access.keyword_chunks` (keyword) for `TOP_K=8` each. It merges the two lists by reciprocal rank and keeps the top `TOP_K`. A chunk keeps its vector score (0.0 for keyword-only hits).
 - `retrieval/answer.answer_question`:
-  - If the top score is below `RETRIEVAL_MIN_SCORE`, it returns the fixed fallback without calling the model.
+  - If the best vector score is below `RETRIEVAL_MIN_SCORE`, it returns the fixed fallback without calling the model.
   - Otherwise the model returns JSON citing `chunk_index` values. The retrieved passages sit between `<<<DATA>>>` delimiters. The server maps the indices to file and line ranges, drops invalid or duplicate ones, and returns the fallback if none remain.
-  - Confidence is computed from the top score, never taken from the model.
+  - Confidence (`high` or `low`) is computed from the best vector score against `RETRIEVAL_HIGH_SCORE`, never taken from the model.
   - Two malformed model replies in a row raise `AnswerUnavailable` (HTTP 503). They do not produce the fallback.
-  - The model may call read-only tools (`agent/tools.py`: `search_code`, `read_file`, `get_repo_overview`, `list_dependents`) through the bounded loop in `agent/loop.py` (max 4 tool rounds, 4 calls per round). Each tool reads through `access.py` with the owner and repo fixed by the server. Tool results are passed as `<<<DATA>>>` data, and citations may refer to any chunk the model saw.
+  - The model may call read-only tools (`agent/tools.py`: `search_code`, `read_file`, `get_repo_overview`, `list_dependents`) through the bounded loop in `agent/loop.py` (max 2 tool rounds, 4 calls per round, and a 45-second budget after which tools are withheld). Each tool reads through `access.py` with the owner and repo fixed by the server. Tool results are passed as `<<<DATA>>>` data, and citations may refer to any chunk the model saw.
 
-### Impact analysis (`services/impact_service.py`, `impact/graph.py`)
+### Impact analysis (`services/impact_service.py`, `impact/graph.py`, `impact/explain.py`)
 
-A breadth-first walk over the reverse import edges. Results are file-level only, and each dependent carries its depth.
+A breadth-first walk over the reverse import edges. Results are file-level only, and each dependent carries its depth. `impact/explain.py` then asks the generation model for a plain-language explanation through the same bounded tool loop. If that fails, the dependents are still returned, with `explanation_unavailable_reason` set.
 
 ### Providers (`app/providers.py`, `app/main.py: Providers`)
 
-- `Providers` is the dependency-injection container. `build_production_providers()` reads the environment. If keys are missing, the app still starts, but ingest and ask refuse.
-The two model roles use different providers:
-
-- **Embeddings (indexing and question embedding):** selected by `EMBEDDING_PROVIDER`. The default and only configured provider is `openrouter`, which calls `openai/text-embedding-3-small` at 1,024 dimensions (`app/llm/openrouter_embeddings.py`). `gemini` and `local` remain selectable. Questions are embedded with the same provider as the index, so the two must match. Changing the provider or model requires re-indexing every repository.
-- **Generation (ask answers and impact explanations):** `anthropic/claude-haiku-5.5` through OpenRouter (`app/llm/openrouter_generation.py`, pinned as `GENERATION_MODEL` in `app/config.py`). Gemma on Google AI Studio (`app/llm/gemma.py`, `GEMMA_MODEL`) is no longer wired.
+- `Providers` is the dependency-injection container. `build_production_providers()` reads the environment. If `OPENROUTER_API_KEY` is missing, `app/main.py` logs a warning and starts with empty providers, so ingest and ask cannot run.
+- Both model roles use OpenRouter with `OPENROUTER_API_KEY`:
+  - **Embeddings (indexing and question embedding):** `openai/text-embedding-3-small` at 1,024 dimensions (`app/llm/openrouter_embeddings.py`). `EMBEDDING_PROVIDER` defaults to `openrouter`, which is the only value in use. Questions are embedded with the same model as the index, so the two must match. Changing the model requires re-indexing every repository.
+  - **Generation (ask answers and impact explanations):** `anthropic/claude-haiku-5.5` (`app/llm/openrouter_generation.py`, pinned as `GENERATION_MODEL` in `app/config.py`).
 - Tests inject fakes from `tests/fakes/` through the `providers` fixture, so they make no network calls.
 
 ### Frontend (`frontend/src/`)
 
 - All backend calls go through `src/api/client.ts`. Components never call `fetch` directly.
 - The session token lives in `sessionStorage`. Any 401 returns the user to sign-in through `setUnauthorizedHandler`.
-- The main UI is a command console. `commands/parse.ts` parses `/ask`, `/impact`, and `/help` and enforces the length limits before a request is sent.
+- The main UI is a command console. `commands/parse.ts` parses `/ask`, `/impact`, and `/help` and enforces the length limits before a request is sent. Saved conversations are listed by `components/ConversationHistory.tsx`, which the console uses.
 - `vite.config.ts` sets `envDir: ".."`, so `VITE_*` values come from the root `.env`.
 
 ### Specs and scope
@@ -87,6 +87,4 @@ The two model roles use different providers:
 
 ## Known conflicts
 
-- Embeddings: the constitution and the code now both name OpenRouter's `openai/text-embedding-3-small` (1,024 dimensions). The constitution change is part of the pending 4.0.0 amendment. The planning records under `specs/001-repomind-mvp/` still mention `voyage-code-3` as history.
-- Unit tests need the database, so a test run fails without Postgres even for pure-logic changes.
-- `TEST_APP_PASSWORD` resets the password of `repomind_app`, and every test truncates the owner tables. Never point the test variables at the Supabase project that `DATABASE_URL` uses (see README, Tests and lint).
+- `.specify/memory/constitution.md` is version 4.0.0, which is pending owner approval. Its generation text still mentions a Gemma fallback, and no Gemma code path is wired in production (`Providers.fallback` is never set). Resolve this when the amendment is approved.
