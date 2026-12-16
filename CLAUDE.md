@@ -54,6 +54,7 @@ The API and the worker are separate processes. They share only the database, a S
 ### Question answering (`services/qa_service.py` → `retrieval/`)
 
 - `retrieval/search.retrieve` embeds the question, then runs `access.search_chunks` (vector) and `access.keyword_chunks` (keyword) for `TOP_K=8` each. It merges the two lists by reciprocal rank and keeps the top `TOP_K`. A chunk keeps its vector score (0.0 for keyword-only hits).
+- `POST /ask/stream` (`services/qa_service.ask_stream`) streams the same question as server-sent events. Retrieval and the gate run first, then `sources` is sent. The model writes plain text with inline `[n]` citations (`retrieval/stream_answer.py`, its own prompt). Its text streams as `text` events, and `done` carries the checked answer. Tool rounds stream `status` events. A tool round or an empty reply sends `reset`. The JSON route below is unchanged.
 - `retrieval/answer.answer_question`:
   - If the best vector score is below `RETRIEVAL_MIN_SCORE`, it returns the fixed fallback without calling the model.
   - Otherwise the model returns JSON citing `chunk_index` values. The retrieved passages sit between `<<<DATA>>>` delimiters. The server maps the indices to file and line ranges, drops invalid or duplicate ones, and returns the fallback if none remain.

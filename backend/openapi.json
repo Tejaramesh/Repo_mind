@@ -353,6 +353,42 @@
         "summary": "Post Ask"
       }
     },
+    "/ask/stream": {
+      "post": {
+        "operationId": "post_ask_stream_ask_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ask Stream"
+      }
+    },
     "/auth/exchange": {
       "post": {
         "operationId": "exchange_auth_exchange_post",

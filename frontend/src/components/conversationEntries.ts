@@ -1,14 +1,26 @@
 // Maps a saved conversation (spec 003) to the entries the command console shows.
 
-import type { AskResponse, ConversationTurn, ImpactResponse } from "../api/types";
+import type { AskResponse, Citation, ConversationTurn, ImpactResponse } from "../api/types";
 
 /** Ask and impact entries keep the command text so Retry can run the same request again. */
 export type Entry =
   | { id: number; at: string; kind: "user"; text: string }
   | { id: number; at: string; kind: "info"; text: string }
   | { id: number; at: string; kind: "error"; text: string }
+  /** The command guide, shown after /help. */
+  | { id: number; at: string; kind: "guide" }
   | { id: number; at: string; kind: "ask"; command: string; response: AskResponse }
-  | { id: number; at: string; kind: "impact"; command: string; response: ImpactResponse };
+  | { id: number; at: string; kind: "impact"; command: string; response: ImpactResponse }
+  /** An answer being written (spec 004). Replaced by an ask or error entry when the stream ends. */
+  | {
+      id: number;
+      at: string;
+      kind: "streaming";
+      command: string;
+      sources: Citation[];
+      status: string | null;
+      text: string;
+    };
 
 export interface EntriesFromTurns {
   entries: Entry[];

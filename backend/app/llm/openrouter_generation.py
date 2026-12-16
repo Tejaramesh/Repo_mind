@@ -7,6 +7,7 @@ response bodies are never put in exceptions or logs.
 
 import json
 import time
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -73,9 +74,9 @@ class OpenRouterGeneration:
         self._model = model
         self._client = client or httpx.Client(timeout=60)
 
-    def generate_turn(
+    def _body(
         self, system_rules: str, transcript: list[TranscriptItem], tools: list[ToolDecl]
-    ) -> ModelTurn:
+    ) -> dict[str, Any]:
         body: dict[str, Any] = {
             "model": self._model,
             "messages": to_messages(system_rules, transcript),
@@ -93,9 +94,72 @@ class OpenRouterGeneration:
                 for t in tools
             ]
             body["tool_choice"] = "auto"
-        message = self._post(body)
+        return body
+
+    def generate_turn(
+        self, system_rules: str, transcript: list[TranscriptItem], tools: list[ToolDecl]
+    ) -> ModelTurn:
+        message = self._post(self._body(system_rules, transcript, tools))
         calls = tuple(_parse_call(c) for c in message.get("tool_calls") or [])
         return ModelTurn(text=message.get("content") or None, tool_calls=calls)
+
+    def stream_turn(
+        self, system_rules: str, transcript: list[TranscriptItem], tools: list[ToolDecl]
+    ) -> Iterator[tuple[str, Any]]:
+        """Yield ("text", piece) as the model writes, then ("turn", ModelTurn) once at the end.
+
+        Tool-call pieces are collected by their index and assembled before the turn is yielded, so
+        a tool never runs on a partial call. Retries apply only before any text has been sent.
+        """
+        body = self._body(system_rules, transcript, tools)
+        body["stream"] = True
+        headers = {"Authorization": f"Bearer {self._api_key}"}
+        for attempt in range(2):
+            try:
+                with self._client.stream("POST", URL, json=body, headers=headers) as response:
+                    if response.status_code == 200:
+                        yield from self._read_stream(response)
+                        return
+                    status = response.status_code
+            except httpx.HTTPError as exc:
+                raise AnswerUnavailable(type(exc).__name__) from None
+            if status in RETRYABLE_STATUS and attempt == 0:
+                time.sleep(RETRY_DELAY_S)
+                continue
+            raise AnswerUnavailable(f"openrouter_{status}")
+        raise AnswerUnavailable("openrouter_unavailable")
+
+    def _read_stream(self, response: httpx.Response) -> Iterator[tuple[str, Any]]:
+        parts: list[str] = []
+        calls: dict[int, dict[str, str]] = {}
+        try:
+            for line in response.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                payload = line[len("data:") :].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    data = json.loads(payload)
+                    delta = data["choices"][0].get("delta") or {}
+                except (ValueError, KeyError, IndexError, TypeError):
+                    raise AnswerUnavailable("openrouter_bad_response") from None
+                piece = delta.get("content")
+                if piece:
+                    parts.append(piece)
+                    yield ("text", piece)
+                for raw in delta.get("tool_calls") or []:
+                    slot = calls.setdefault(int(raw.get("index", 0)), {"name": "", "args": ""})
+                    fn = raw.get("function") or {}
+                    slot["name"] += fn.get("name") or ""
+                    slot["args"] += fn.get("arguments") or ""
+        except httpx.HTTPError as exc:
+            raise AnswerUnavailable(type(exc).__name__) from None
+        tool_calls = tuple(
+            _parse_call({"function": {"name": s["name"], "arguments": s["args"]}})
+            for _, s in sorted(calls.items())
+        )
+        yield ("turn", ModelTurn(text="".join(parts) or None, tool_calls=tool_calls))
 
     def _post(self, body: dict[str, Any]) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self._api_key}"}

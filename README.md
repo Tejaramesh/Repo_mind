@@ -106,7 +106,7 @@ The REST API serves the web app and any API client. Every data route needs `Auth
 - **API access tokens:** `POST /tokens`, `GET /tokens`, `DELETE /tokens/{token_id}`
 - **Indexing:** `POST /ingest`, `GET /jobs/{job_id}`
 - **Repositories:** `GET /repos`, `DELETE /repos/{repo_id}`
-- **Questions and impact:** `POST /ask`, `POST /impact`. `POST /ask` saves each answer to a conversation, and takes an optional `conversation_id` to continue one.
+- **Questions and impact:** `POST /ask`, `POST /ask/stream`, `POST /impact`. `POST /ask` saves each answer to a conversation, and takes an optional `conversation_id` to continue one. `POST /ask/stream` takes the same body and streams server-sent events (`sources`, `status`, `text`, `reset`, `done`, `error`) so the answer appears as it is written. The web console uses it.
 - **Saved conversations:** `GET /repos/{repo_id}/conversations`, `GET /conversations/{conversation_id}`, `DELETE /conversations/{conversation_id}`
 
 Full request and response shapes, error codes, and status codes are in [specs/001-repomind-mvp/contracts/rest-api.md](specs/001-repomind-mvp/contracts/rest-api.md).

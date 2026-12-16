@@ -31,3 +31,13 @@ class FakeGenerationClient:
             raise RuntimeError("FakeGenerationClient has no scripted response left")
         item = self._responses.pop(0)
         return ModelTurn(text=item) if isinstance(item, str) else item
+
+    def stream_turn(
+        self, system_rules: str, transcript: list[TranscriptItem], tools: list[ToolDecl]
+    ):
+        """Same script as generate_turn, delivered as small text pieces, then the turn (spec 004)."""
+        turn = self.generate_turn(system_rules, transcript, tools)
+        text = turn.text or ""
+        for start in range(0, len(text), 7):
+            yield ("text", text[start : start + 7])
+        yield ("turn", turn)

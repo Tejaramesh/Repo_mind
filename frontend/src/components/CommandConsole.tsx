@@ -1,51 +1,84 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { apiRequest } from "../api/client";
-import type { AskResponse, ConversationDetail, ImpactResponse } from "../api/types";
+import { apiRequest, streamPost } from "../api/client";
+import type { AskResponse, Citation, ConversationDetail, ImpactResponse } from "../api/types";
 import { HELP_TEXT, parseCommand } from "../commands/parse";
 import { formatIST } from "../time";
+import { displayText } from "./citationText";
 import { CitationViewer } from "./CitationViewer";
+import { CommandGuide } from "./CommandGuide";
 import { Composer } from "./console/Composer";
 import { Markdown } from "./console/Markdown";
 import { MessageActions } from "./console/MessageActions";
 import { Suggestions } from "./console/Suggestions";
 import { TypingIndicator } from "./console/TypingIndicator";
-import { ConversationHistory } from "./ConversationHistory";
 import { type Entry, entriesFromTurns } from "./conversationEntries";
 import { messageOf } from "./errors";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type StreamingEntry = Extract<Entry, { kind: "streaming" }>;
+
+/** Adds sources not already listed, keyed by file and line range. */
+function mergeSources(current: Citation[], incoming: Citation[]): Citation[] {
+  const seen = new Set(current.map((c) => `${c.file_path}:${c.start_line}:${c.end_line}`));
+  const added = incoming.filter((c) => {
+    const key = `${c.file_path}:${c.start_line}:${c.end_line}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...current, ...added];
+}
+
+/** Shown in place of the raw tool name while the model looks something up (spec 004). */
+const STATUS_LABELS: Record<string, string> = {
+  search_code: "Searching the code",
+  read_file: "Reading a file",
+  get_repo_overview: "Reading the repository overview",
+  list_dependents: "Checking which files depend on it",
+};
+
+/** A request from the sidebar: open a saved conversation, or start a new one. The nonce makes each request unique. */
+export type ConsoleRequest =
+  | { kind: "open"; conversation: ConversationDetail; nonce: number }
+  | { kind: "new"; nonce: number };
 
 interface Props {
   repoId: string;
   ready: boolean;
+  /** The saved conversation new questions are added to. Null means the next question starts one. */
+  activeId: string | null;
+  onActiveChange: (id: string | null) => void;
+  /** Called after a question is saved, with the conversation it was saved to. */
+  onSaved: (id: string) => void;
+  request: ConsoleRequest | null;
 }
 
 /** Within this many pixels of the bottom, new messages keep the view pinned to the latest. */
 const BOTTOM_THRESHOLD_PX = 80;
 
-export function CommandConsole({ repoId, ready }: Props) {
+export function CommandConsole({ repoId, ready, activeId, onActiveChange, onSaved, request }: Props) {
   const [input, setInput] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [busy, setBusy] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
-  // The saved conversation that new questions are added to. Null means the next question starts one.
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  // Changing this remounts the history list, so it reloads after a new answer is saved.
-  const [historyKey, setHistoryKey] = useState(0);
   const nextId = useRef(1);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message in view, unless the user has scrolled up to read earlier ones.
+  // Follow the newest message while a request is running, or when the user has just sent a question.
+  // Once the answer is finished, stop following so the reader can start from the top of it.
   useEffect(() => {
     const el = scrollerRef.current;
-    if (el && atBottom) {
+    const last = entries[entries.length - 1];
+    const streaming = entries.some((entry) => entry.kind === "streaming");
+    // `busy` is not used here: it is still true in the same render that finishes the answer.
+    const following = streaming || last?.kind === "user";
+    if (el && atBottom && following) {
       el.scrollTop = el.scrollHeight;
     }
     // atBottom is intentionally left out: it only changes from user scrolling, not from new messages.
-  }, [entries.length, busy]);
+  }, [entries, busy]);
 
   function push(entry: DistributiveOmit<Entry, "id" | "at">) {
     const id = nextId.current++;
@@ -82,22 +115,26 @@ export function CommandConsole({ repoId, ready }: Props) {
     const restored = entriesFromTurns(conversation.turns, conversation.id, nextId.current);
     nextId.current = restored.nextId;
     setEntries(restored.entries);
-    setActiveId(conversation.id);
+    onActiveChange(conversation.id);
     setAtBottom(true);
-    setHistoryOpen(false);
   }
 
   function startNewConversation() {
     setEntries([]);
-    setActiveId(null);
+    onActiveChange(null);
     setAtBottom(true);
   }
 
-  function conversationDeleted(id: string) {
-    if (id === activeId) {
+  // The sidebar asks for a conversation to open, or for a new one. Each request is applied once.
+  useEffect(() => {
+    if (request === null) return;
+    if (request.kind === "open") {
+      openConversation(request.conversation);
+    } else {
       startNewConversation();
     }
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new request should trigger this
+  }, [request]);
 
   async function run(raw: string) {
     const parsed = parseCommand(raw);
@@ -105,6 +142,7 @@ export function CommandConsole({ repoId, ready }: Props) {
 
     if (parsed.kind === "help") {
       push({ kind: "info", text: HELP_TEXT });
+      push({ kind: "guide" });
       return;
     }
     if (parsed.kind === "error") {
@@ -126,15 +164,7 @@ export function CommandConsole({ repoId, ready }: Props) {
     setBusy(true);
     try {
       if (parsed.kind === "ask") {
-        const response = await apiRequest<AskResponse>("POST", "/ask", {
-          repo_id: repoId,
-          question: parsed.question,
-          ...(activeId !== null ? { conversation_id: activeId } : {}),
-        });
-        push({ kind: "ask", command: `/ask ${parsed.question}`, response });
-        // The server saved this turn: the answer belongs to this conversation, and the history list is stale.
-        setActiveId(response.conversation_id);
-        setHistoryKey((key) => key + 1);
+        await askStreaming(parsed.question);
       } else {
         const response = await apiRequest<ImpactResponse>("POST", "/impact", {
           repo_id: repoId,
@@ -149,6 +179,81 @@ export function CommandConsole({ repoId, ready }: Props) {
     }
   }
 
+  /**
+   * Streams one question (spec 004). Sources appear first, status lines name each lookup, and text is
+   * added as it arrives. `done` replaces the streamed text with the checked answer; `error` replaces it
+   * with the reason. Nothing is shown as an answer unless the server finished it.
+   */
+  async function askStreaming(question: string) {
+    const id = nextId.current++;
+    const at = new Date().toISOString();
+    const command = `/ask ${question}`;
+    let finished = false;
+    setEntries((prev) => [
+      ...prev,
+      { id, at, kind: "streaming", command, sources: [], status: null, text: "" },
+    ]);
+
+    function patch(change: (entry: StreamingEntry) => StreamingEntry) {
+      setEntries((prev) =>
+        prev.map((entry) => (entry.id === id && entry.kind === "streaming" ? change(entry) : entry)),
+      );
+    }
+    function replace(entry: Entry) {
+      finished = true;
+      setEntries((prev) => prev.map((row) => (row.id === id ? entry : row)));
+    }
+
+    try {
+      await streamPost(
+        "/ask/stream",
+        {
+          repo_id: repoId,
+          question,
+          ...(activeId !== null ? { conversation_id: activeId } : {}),
+        },
+        (frame) => {
+          switch (frame.type) {
+            case "sources":
+              // Sources arrive as the answer cites them. Add each passage once, in order.
+              patch((entry) => ({ ...entry, sources: mergeSources(entry.sources, frame.sources as Citation[]) }));
+              break;
+            case "status":
+              patch((entry) => ({ ...entry, status: String(frame.tool) }));
+              break;
+            case "text":
+              patch((entry) => ({ ...entry, status: null, text: entry.text + String(frame.text) }));
+              break;
+            case "reset":
+              // The streamed text and the sources it cited are discarded together.
+              patch((entry) => ({ ...entry, status: null, text: "", sources: [] }));
+              break;
+            case "done": {
+              const response: AskResponse = {
+                answer: String(frame.answer),
+                citations: frame.citations as Citation[],
+                confidence: frame.confidence as AskResponse["confidence"],
+                conversation_id: String(frame.conversation_id),
+              };
+              replace({ id, at, kind: "ask", command, response });
+              // The server saved this turn: the answer belongs to this conversation, and the history list is stale.
+              onSaved(response.conversation_id);
+              break;
+            }
+            case "error":
+              replace({ id, at, kind: "error", text: String(frame.message) });
+              break;
+          }
+        },
+      );
+      if (!finished) {
+        replace({ id, at, kind: "error", text: "The answer stopped before it finished. Try again." });
+      }
+    } catch (err) {
+      replace({ id, at, kind: "error", text: messageOf(err) });
+    }
+  }
+
   function onSubmit() {
     const raw = input;
     // Blank input is not a command: nothing is posted to the thread and no error is shown.
@@ -160,50 +265,17 @@ export function CommandConsole({ repoId, ready }: Props) {
   const hasUserMessage = entries.some((entry) => entry.kind === "user");
 
   return (
-    <section className="card flex h-[70vh] min-h-[480px] flex-col overflow-hidden md:h-[calc(100vh-4rem)]">
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-subtle px-5 py-3.5">
-        <span className="text-sm font-semibold text-ink-2">Conversation</span>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={startNewConversation} disabled={busy} className="btn-ghost px-3 py-1.5 text-xs">
-            New conversation
-          </button>
-          <button
-            type="button"
-            onClick={() => setHistoryOpen((open) => !open)}
-            aria-expanded={historyOpen}
-            className="btn-ghost px-3 py-1.5 text-xs"
-          >
-            History
-          </button>
-          <span className={`badge ${ready ? "badge-ready" : "badge-indexing"}`}>{ready ? "Ready" : "Not ready"}</span>
-        </div>
-      </div>
-
-      {historyOpen ? (
-        <ConversationHistory
-          key={historyKey}
-          repoId={repoId}
-          activeId={activeId}
-          onOpen={openConversation}
-          onDeleted={conversationDeleted}
-        />
-      ) : null}
-
+    <section className="card flex h-[70vh] min-h-[480px] flex-col overflow-hidden md:h-auto md:min-h-0 md:flex-1">
       <div className="relative min-h-0 flex-1">
-        <div ref={scrollerRef} onScroll={onScroll} className="h-full overflow-y-auto px-4 py-6 sm:px-6">
+        <div ref={scrollerRef} onScroll={onScroll} className="h-full overflow-y-auto px-4 py-4 sm:px-6">
           <div role="log" aria-live="polite" aria-label="Conversation" className="mx-auto flex max-w-3xl flex-col gap-6">
             {hasUserMessage ? null : (
-              <div className="space-y-4">
-                <p className="text-sm text-ink-3">
-                  Ask about this repository, or check which files depend on one. Pick a starter or type a command.
-                </p>
-                <Suggestions onPick={fill} disabled={!ready} />
-              </div>
+              <Suggestions onPick={fill} disabled={!ready} />
             )}
             {entries.map((entry) => (
               <Message key={entry.id} entry={entry} onEdit={fill} onRun={(command) => void run(command)} />
             ))}
-            {busy ? <TypingIndicator /> : null}
+            {busy && !entries.some((entry) => entry.kind === "streaming") ? <TypingIndicator /> : null}
           </div>
         </div>
         {atBottom ? null : (
@@ -217,7 +289,7 @@ export function CommandConsole({ repoId, ready }: Props) {
         )}
       </div>
 
-      <div className="border-t border-line bg-subtle p-3 sm:p-4">
+      <div className="border-t border-line bg-subtle px-3 py-2 sm:px-4">
         <div className="mx-auto max-w-3xl">
           <Composer
             ref={composerRef}
@@ -260,6 +332,37 @@ function AssistantBubble({ children }: { children: React.ReactNode }) {
   return <div className="min-w-0 flex-1 space-y-3 rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3.5 shadow-sm">{children}</div>;
 }
 
+/** Sources sit above the answer text, in the same place while streaming and after the answer is done (spec 004). */
+function AnswerBody({
+  sources,
+  text,
+  status,
+  pending,
+}: {
+  sources: Citation[];
+  text: string;
+  status: string | null;
+  pending: boolean;
+}) {
+  return (
+    <AssistantBubble>
+      {sources.length > 0 ? (
+        <div className="space-y-2 border-b border-line pb-3">
+          <h4 className="eyebrow text-ink-3">Sources</h4>
+          {sources.map((c, i) => (
+            <CitationViewer key={`${c.file_path}:${c.start_line}:${i}`} citation={c} />
+          ))}
+        </div>
+      ) : null}
+      {displayText(text) !== "" ? <Markdown text={displayText(text)} /> : null}
+      {pending && status !== null ? (
+        <p className="text-xs text-ink-3">{STATUS_LABELS[status] ?? "Looking things up"}…</p>
+      ) : null}
+      {pending && text === "" && status === null ? <TypingIndicator /> : null}
+    </AssistantBubble>
+  );
+}
+
 function Message({
   entry,
   onEdit,
@@ -283,6 +386,16 @@ function Message({
         </div>
       );
 
+    case "guide":
+      return (
+        <div className="group flex gap-3">
+          <Avatar />
+          <AssistantBubble>
+            <CommandGuide />
+          </AssistantBubble>
+        </div>
+      );
+
     case "info":
       return (
         <div className="group flex gap-3">
@@ -300,6 +413,20 @@ function Message({
             {entry.text}
           </p>
           <Timestamp at={entry.at} />
+        </div>
+      );
+
+    case "streaming":
+      return (
+        <div className="group flex gap-3">
+          <Avatar />
+          <div className="min-w-0 flex-1 space-y-2">
+            {/* Same badge row as a finished answer, reserved so the layout does not move when it appears. */}
+            <span aria-hidden="true" className="badge badge-idle invisible">
+              no matching code
+            </span>
+            <AnswerBody sources={entry.sources} text={entry.text} status={entry.status} pending />
+          </div>
         </div>
       );
 
@@ -321,17 +448,7 @@ function Message({
                 ? `${entry.response.confidence} confidence`
                 : "no matching code"}
             </span>
-            <AssistantBubble>
-              <Markdown text={entry.response.answer} />
-              {entry.response.citations.length > 0 ? (
-                <div className="space-y-2 border-t border-line pt-3">
-                  <h4 className="eyebrow text-ink-3">Sources</h4>
-                  {entry.response.citations.map((c, i) => (
-                    <CitationViewer key={`${c.file_path}:${c.start_line}:${i}`} citation={c} />
-                  ))}
-                </div>
-              ) : null}
-            </AssistantBubble>
+            <AnswerBody sources={entry.response.citations} text={entry.response.answer} status={null} pending={false} />
             <div className="flex items-center gap-2 pl-1">
               <MessageActions text={entry.response.answer} onRetry={() => onRun(entry.command)} />
               <Timestamp at={entry.at} />

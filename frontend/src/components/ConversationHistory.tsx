@@ -1,11 +1,12 @@
 // Saved conversations for one repository (spec 003, US2). Mounted only while the History panel is open.
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { apiRequest } from "../api/client";
 import type { ConversationDetail, ConversationSummary } from "../api/types";
 import { formatIST } from "../time";
 import { messageOf } from "./errors";
+import { TrashIcon } from "./icons";
 
 interface Props {
   repoId: string;
@@ -63,39 +64,23 @@ export function ConversationHistory({ repoId, activeId, onOpen, onDeleted }: Pro
   }
 
   return (
-    <section aria-label="Saved conversations" className="border-b border-line bg-subtle px-4 py-3 sm:px-6">
-      <h3 className="eyebrow mb-2 text-ink-3">Saved conversations</h3>
+    <section aria-label="Saved conversations">
       {error ? (
         <p role="alert" className="alert-error mb-2">
           {error}
         </p>
-      ) : null}
-      {asking ? (
-        <div role="dialog" aria-label="Confirm deletion" className="panel mb-2 space-y-3 p-4 text-sm text-ink-2">
-          <p>
-            Delete &ldquo;{asking.title}&rdquo; and all of its saved answers? This removes the saved
-            conversation only. The repository is not changed.
-          </p>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => void remove(asking)} disabled={pending} className="btn-danger">
-              Confirm delete
-            </button>
-            <button type="button" onClick={() => setAsking(null)} className="btn-ghost px-3 py-1.5 text-xs">
-              Cancel
-            </button>
-          </div>
-        </div>
       ) : null}
       {items === null ? (
         <p className="text-sm text-ink-3">Loading…</p>
       ) : items.length === 0 ? (
         <p className="text-sm text-ink-3">No saved conversations yet. Ask a question to start one.</p>
       ) : (
-        <ul className="max-h-56 space-y-1.5 overflow-y-auto">
+        <ul className="space-y-1.5">
           {items.map((item) => {
             const active = item.id === activeId;
             return (
-              <li key={item.id} className="flex items-center gap-2">
+              <Fragment key={item.id}>
+              <li className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void open(item.id)}
@@ -113,13 +98,33 @@ export function ConversationHistory({ repoId, activeId, onOpen, onDeleted }: Pro
                 <button
                   type="button"
                   aria-label={`Delete conversation: ${item.title}`}
+                  title="Delete conversation"
                   onClick={() => setAsking(item)}
                   disabled={pending}
-                  className="btn-ghost px-2.5 py-1.5 text-xs"
+                  className="btn-ghost p-2"
                 >
-                  Delete
+                  <TrashIcon />
                 </button>
               </li>
+              {asking?.id === item.id ? (
+                <li>
+                  <div role="dialog" aria-label="Confirm deletion" className="panel space-y-3 p-4 text-sm text-ink-2">
+                    <p>
+                      Delete &ldquo;{item.title}&rdquo; and all of its saved answers? This removes the saved
+                      conversation only. The repository is not changed.
+                    </p>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void remove(item)} disabled={pending} className="btn-danger">
+                        Confirm delete
+                      </button>
+                      <button type="button" onClick={() => setAsking(null)} className="btn-ghost px-3 py-1.5 text-xs">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ) : null}
+              </Fragment>
             );
           })}
         </ul>
