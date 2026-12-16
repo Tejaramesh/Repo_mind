@@ -57,7 +57,7 @@ export const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer
         event.preventDefault();
         onSubmit();
       }}
-      className="rounded-2xl border border-line bg-subtle p-2.5 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20"
+      className="rounded-2xl border border-line bg-subtle p-2 transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20"
     >
       <textarea
         ref={inner}

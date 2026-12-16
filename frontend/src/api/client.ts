@@ -64,7 +64,11 @@ export async function apiRequest<T>(
     }
     return (await response.json()) as T;
   }
+  throw await failure(response);
+}
 
+/** Builds the ApiError for a non-2xx response and runs the 401 handler. */
+async function failure(response: Response): Promise<ApiError> {
   let code = "http_error";
   let message = response.statusText || "Request failed";
   try {
@@ -77,5 +81,80 @@ export async function apiRequest<T>(
   if (response.status === 401 && unauthorizedHandler) {
     unauthorizedHandler();
   }
-  throw new ApiError(response.status, code, message);
+  return new ApiError(response.status, code, message);
+}
+
+/** One server-sent event from a streamed response. `type` names the event (spec 004). */
+export interface StreamFrame {
+  type: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Splits complete server-sent-event frames out of `buffer`. The unfinished tail is returned as `rest`
+ * so the next network chunk can complete it.
+ */
+export function parseSseFrames(buffer: string): { frames: StreamFrame[]; rest: string } {
+  const parts = buffer.split("\n\n");
+  const rest = parts.pop() ?? "";
+  const frames: StreamFrame[] = [];
+  for (const part of parts) {
+    const data = part
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice("data:".length).trimStart())
+      .join("\n");
+    if (data !== "") {
+      frames.push(JSON.parse(data) as StreamFrame);
+    }
+  }
+  return { frames, rest };
+}
+
+/**
+ * POSTs a JSON body and calls `onFrame` for each server-sent event as it arrives. Refusals that happen
+ * before the stream starts (a bad repo, a rate limit) reject with an ApiError, like apiRequest.
+ */
+export async function streamPost(
+  path: string,
+  body: unknown,
+  onFrame: (frame: StreamFrame) => void,
+): Promise<void> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  };
+  const token = getSessionToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+  if (!response.body) {
+    throw new ApiError(500, "no_stream", "The server did not return an answer stream.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const parsed = parseSseFrames(buffer);
+    buffer = parsed.rest;
+    parsed.frames.forEach(onFrame);
+  }
+  // A final frame may lack its blank-line terminator; flush it.
+  const tail = parseSseFrames(`${buffer}${decoder.decode()}\n\n`);
+  tail.frames.forEach(onFrame);
 }
